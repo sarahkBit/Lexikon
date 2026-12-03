@@ -168,7 +168,7 @@ if (!SEED.length) { try { const c = JSON.parse(localStorage.getItem(WK) || 'null
 function newId(){ return 'u' + Date.now().toString(36) + (uid++).toString(36); }
 function fromSeed(seed){
   const mk = (t, c, path) => ({id: 's' + path, t, x: (SEED_TEXT[path] || ''), nt: [], c: c || []});
-  const STUB = '## Noch kein Wissen geladen\nDieses Lexikon holt seine Inhalte von deinem Server.\n\n- Tippe oben auf **⋯** und wähle **☁ Abgleich einrichten**.\n- Trage dort deinen **Sync-Schlüssel** ein.\n- Danach erscheinen die Bücher im Regal.\n- Schon eingerichtet? Unter **⋯** steht in der Statuszeile, was noch fehlt.';
+  const STUB = '## Noch kein Wissen geladen\nDieses Lexikon holt seine Inhalte von deinem Server.\n\n- Tippe oben auf **⋯** und wähle **⚙ Einstellungen (Sync)**.\n- Trage dort Repo und **GitHub-Token** ein und tippe **Verbindung testen**.\n- Danach erscheinen die Bücher im Regal.\n- Schon eingerichtet? Unter **⋯** steht in der Statuszeile, was noch fehlt.';
   const r = {id: 'root', t: 'Pflege', x: SEED_TEXT['root'] || (seed.length ? '' : STUB), nt: [], c: []};
   seed.forEach((ch, i) => {
     const n1 = mk(ch.title, [], String(i + 1));
@@ -879,8 +879,8 @@ $('menu').onclick = () => {
   const d = $('dlg');
   d.innerHTML = '<h3>Lexikon</h3><div style="display:flex;flex-direction:column;gap:8px;min-width:240px">' +
     '<button class="btn" id="mj">Sichern als Datei (JSON)</button><button class="btn" id="mm">Als Text exportieren (Markdown)</button>' +
-    '<button class="btn" id="mi">Gesicherte Datei laden …</button>' + (syncKind !== 'claude' ? '<button class="btn" id="my">☁ Abgleich einrichten</button>' : '') + (localStorage.getItem(CONFK) ? '<button class="btn" id="mk">Überschriebene Fassung sichern (Datei)</button>' : '') + '<button class="btn dng" id="mr">Auf Ausgangsstand zurücksetzen</button>' +
-    '<div class="empty" style="font-size:12px">' + (saveOk ? 'Änderungen werden automatisch auf diesem Gerät gespeichert' + (syncMsg ? ' · Abgleich mit ' + syncName + ': ' + (syncMsg === 'ok' ? 'aktuell' : syncMsg === 'auth' ? 'Schlüssel fehlt oder falsch' : syncMsg === 'err' ? 'gestört (offline?)' : 'läuft …') + '.' + (wissenMsg ? ' ⚠ Wissen: ' + wissenMsg : '') : window.PWA ? (swReady ? ' · Seite ist offline nutzbar.' : ' · Offline-Speicher wird eingerichtet …') : ' · diese Datei funktioniert auch ohne Netz.') : '⚠ Speichern im Browser nicht möglich – bitte regelmäßig als Datei sichern.') + '</div>' +
+    '<button class="btn" id="mi">Gesicherte Datei laden …</button>' + (syncKind !== 'claude' ? '<button class="btn" id="my">⚙ Einstellungen (Sync)</button>' : '') + (localStorage.getItem(CONFK) ? '<button class="btn" id="mk">Überschriebene Fassung sichern (Datei)</button>' : '') + '<button class="btn dng" id="mr">Auf Ausgangsstand zurücksetzen</button>' +
+    '<div class="empty" style="font-size:12px">' + (saveOk ? 'Änderungen werden automatisch auf diesem Gerät gespeichert' + (syncMsg ? ' · Abgleich mit ' + syncName + ': ' + (syncMsg === 'ok' ? 'aktuell' : syncMsg === 'auth' ? 'noch nicht eingerichtet oder Token falsch' : syncMsg === 'err' ? 'gestört (offline?)' : 'läuft …') + '.' + (syncErr ? ' ⚠ ' + syncErr + '.' : '') + (wissenMsg ? ' ⚠ Wissen: ' + wissenMsg : '') : window.PWA ? (swReady ? ' · Seite ist offline nutzbar.' : ' · Offline-Speicher wird eingerichtet …') : ' · diese Datei funktioniert auch ohne Netz.') : '⚠ Speichern im Browser nicht möglich – bitte regelmäßig als Datei sichern.') + '</div>' +
     '<button class="btn" id="mc">Schließen</button></div>';
   d.showModal();
   $('mc').onclick = () => d.close();
@@ -919,12 +919,11 @@ if (window.PWA && 'serviceWorker' in navigator) navigator.serviceWorker.register
 /* ----- Abgleich zwischen Geräten: austauschbare Anbieter ----- */
 /* 1) Claude-Link: claude.use('db')   2) Cloudflare-Worker: /api/state mit Schlüssel   3) keiner */
 let wissenMsg = '', wissenNew = false, syncRef = null, pushT = null, applying = false, syncMsg = '', syncName = '', syncKind = '';
-const DEFAULT_SERVER = 'https://lernlexikon-pflege.sarah-knorre.workers.dev';
 const KEYK = STORE_KEY + '-key', URLK = STORE_KEY + '-url', CONFK = STORE_KEY + '-conflict';
 function setSync(s){
   syncMsg = s; const e = $('sync'); if (!e) return;
   e.style.display = s ? 'inline-block' : 'none';
-  e.textContent = s === 'ok' ? '☁ abgeglichen' : s === 'busy' ? '☁ …' : s === 'auth' ? '☁ Schlüssel nötig' : s === 'err' ? '☁ Abgleich gestört' : '';
+  e.textContent = s === 'ok' ? '☁ abgeglichen' : s === 'busy' ? '☁ …' : s === 'auth' ? '☁ Sync einrichten' : s === 'err' ? '☁ Abgleich gestört' : '';
   e.className = (s === 'err' || s === 'auth') ? 'bad' : '';
 }
 const LT = () => +localStorage.getItem(STORE_KEY + '-t') || 0, ST = () => +localStorage.getItem(STORE_KEY + '-s') || 0;
@@ -934,15 +933,19 @@ function readSnap(snap){
   const d = typeof snap.data === 'function' ? snap.data() : (snap.data || snap);
   return (ex === false || !d || !d.json) ? null : d;
 }
+let syncErr = '', lastJson = '';
 function syncFail(e){
+  syncErr = (e && e.msg) || '';
   if (e && e.auth) setSync('auth'); else setSync('err');
 }
 async function pushNow(){
   if (!syncRef || applying) return;
   if (!navigator.onLine) { setSync('err'); return; }
   try {
-    setSync('busy'); const t = LT() || Date.now();
-    await syncRef.set({json: JSON.stringify(clean(root)), t});
+    const js = JSON.stringify(clean(root));
+    if (js === lastJson) { setSync('ok'); return; }
+    setSync('busy'); syncErr = ''; const t = LT() || Date.now();
+    await syncRef.set({json: js, t}); lastJson = js;
     localStorage.setItem(STORE_KEY + '-s', String(t)); setSync('ok');
   } catch (e) { if (e && e.conflict) await pullNow(); else syncFail(e); }
 }
@@ -951,6 +954,7 @@ async function pullNow(){
   try {
     setSync('busy');
     const d = readSnap(await syncRef.get()), lt = LT();
+    if (d) lastJson = d.json;
     if (d && d.t > lt) {
       applying = true;
       if (lt > ST()) { try { localStorage.setItem(CONFK, JSON.stringify({t: lt, json: JSON.stringify(clean(root))})); } catch (_) {} }
@@ -962,47 +966,80 @@ async function pullNow(){
     else setSync('ok');
   } catch (e) { applying = false; syncFail(e); }
 }
-window.onLocalSaved = () => { if (syncRef && !applying) { clearTimeout(pushT); pushT = setTimeout(pushNow, 2000); } };
+window.onLocalSaved = () => { if (syncRef && !applying) { if (focus && focus.depth) lastEdit = focus.num + ' ' + focus.t; clearTimeout(pushT); pushT = setTimeout(pushNow, 4000); } };
 
-/* Anbieter 2: eigener Server (Cloudflare Worker). base = '' bedeutet: dieselbe Adresse wie die Seite. */
-function workerRef(base, key){
-  const u = String(base || '').replace(/\/+$/, '') + '/api/state', H = {'Authorization': 'Bearer ' + key};
-  const chk = r => {
-    if (r.status === 401 || r.status === 403) { const e = new Error('auth'); e.auth = true; throw e; }
-    if (r.status === 409) { const e = new Error('conflict'); e.conflict = true; throw e; }
-    if (!r.ok) throw new Error('http ' + r.status);
-  };
+/* Anbieter 2: GitHub direkt (wie Toollib). Wissen = wissen.json, dein Stand = lexikon-stand.json im privaten Repo. */
+const GHK = STORE_KEY + '-gh';
+const GH_DEFAULT = {repo: 'sarahkBit/Knowledge', branch: 'main', token: '', device: '', name: '', email: ''};
+function ghConf(){ try { return Object.assign({}, GH_DEFAULT, JSON.parse(localStorage.getItem(GHK) || '{}')); } catch (_) { return Object.assign({}, GH_DEFAULT); } }
+function ghDevice(c){ return c.device || (/iPhone|iPad/.test(navigator.userAgent) ? 'iPhone' : /Mac/.test(navigator.userAgent) ? 'Mac' : 'Gerät'); }
+function b64enc(s){ const b = new TextEncoder().encode(s); let r = ''; for (let i = 0; i < b.length; i += 0x8000) r += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000)); return btoa(r); }
+function b64dec(s){ const a = atob(String(s).replace(/\s/g, '')), b = new Uint8Array(a.length); for (let i = 0; i < a.length; i++) b[i] = a.charCodeAt(i); return new TextDecoder().decode(b); }
+function ghErr(status, what){
+  const e = new Error(what);
+  if (status === 401) { e.auth = true; e.msg = 'Token ungültig oder abgelaufen'; }
+  else if (status === 403) { e.auth = true; e.msg = 'Token ohne Recht (Contents: Read and write nötig) oder GitHub-Limit erreicht'; }
+  else if (status === 404) e.msg = 'Repo oder Datei nicht gefunden (Repo-Name prüfen, Token muss Zugriff auf das Repo haben)';
+  else if (status === 409 || status === 422) { e.conflict = true; e.msg = 'Gleichzeitige Änderung, wird neu abgeglichen'; }
+  else e.msg = 'GitHub-Fehler ' + status;
+  return e;
+}
+function ghApi(c){
+  const base = 'https://api.github.com/repos/' + c.repo;
+  const H = {'Authorization': 'Bearer ' + c.token, 'Accept': 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28'};
   return {
-    async get(){
-      const r = await fetch(u, {headers: H, cache: 'no-store'});
-      if (r.status === 404) { if (r.headers.get('x-lexikon') !== '1') throw new Error('kein Server'); return null; }
-      chk(r);
-      if (!(r.headers.get('content-type') || '').includes('json')) throw new Error('kein Server');
-      return await r.json();
+    async repo(){ const r = await fetch(base, {headers: H, cache: 'no-store'}); if (!r.ok) throw ghErr(r.status, 'repo'); return r.json(); },
+    async read(path){
+      const r = await fetch(base + '/contents/' + path + '?ref=' + encodeURIComponent(c.branch) + '&t=' + Date.now(), {headers: H, cache: 'no-store'});
+      if (r.status === 404) return null;
+      if (!r.ok) throw ghErr(r.status, path);
+      const j = await r.json();
+      let text = j.content ? b64dec(j.content) : '';
+      if (!text && j.download_url) { const g = await fetch(base + '/contents/' + path + '?ref=' + encodeURIComponent(c.branch), {headers: Object.assign({}, H, {'Accept': 'application/vnd.github.raw+json'}), cache: 'no-store'}); text = await g.text(); }
+      return {sha: j.sha, text};
     },
-    async set(d){
-      chk(await fetch(u, {method: 'PUT', headers: Object.assign({'Content-Type': 'application/json'}, H), body: JSON.stringify(d)}));
+    async write(path, text, sha, msg){
+      const body = {message: msg, content: b64enc(text), branch: c.branch};
+      if (sha) body.sha = sha;
+      if (c.name && c.email) body.committer = {name: c.name, email: c.email};
+      const r = await fetch(base + '/contents/' + path, {method: 'PUT', headers: Object.assign({'Content-Type': 'application/json'}, H), body: JSON.stringify(body)});
+      if (!r.ok) throw ghErr(r.status, path);
+      return (await r.json()).content.sha;
     }
   };
 }
-async function isLexServer(base){
-  try {
-    const r = await fetch(String(base || '').replace(/\/+$/, '') + '/api/state', {cache: 'no-store'});
-    return r.headers.get('x-lexikon') === '1';
-  } catch (_) { return false; }
+const STATE_FILE = 'lexikon-stand.json', WISSEN_FILE = 'wissen.json';
+let lastEdit = '';
+function githubRef(c){
+  const api = ghApi(c); let sha = null;
+  return {
+    async get(){ const f = await api.read(STATE_FILE); if (!f) { sha = null; return null; } sha = f.sha; try { return JSON.parse(f.text); } catch (_) { return null; } },
+    async set(d){
+      const msg = 'Sync from ' + ghDevice(c) + ': ' + (lastEdit ? 'edited ' + lastEdit : 'update');
+      const text = JSON.stringify(d);
+      try { sha = await api.write(STATE_FILE, text, sha, msg); }
+      catch (e) {
+        if (!e.conflict) throw e;
+        const f = await api.read(STATE_FILE); let cur = null; try { cur = f && JSON.parse(f.text); } catch (_) {}
+        if (cur && cur.t > d.t) { const x = new Error('conflict'); x.conflict = true; throw x; }
+        sha = await api.write(STATE_FILE, text, f ? f.sha : null, msg);
+      }
+      lastEdit = '';
+    }
+  };
 }
-async function loadWissen(base, key){
+async function loadWissen(c){
   try {
-    const r = await fetch(String(base || '').replace(/\/+$/, '') + '/api/wissen', {headers: {'Authorization': 'Bearer ' + key}, cache: 'no-store'});
-    if (!r.ok) { try { const j = await r.json(); wissenMsg = j.hint || j.error || ('Fehler ' + r.status); } catch (_) { wissenMsg = r.status === 404 ? 'Unter dieser Adresse läuft kein Lexikon-Server. Öffne die Seite von Cloudflare oder trage dessen Adresse im Abgleich-Dialog ein.' : 'Fehler ' + r.status; } return false; }
+    const f = await ghApi(c).read(WISSEN_FILE);
+    if (!f) { wissenMsg = 'wissen.json fehlt im Repo ' + c.repo; return false; }
     wissenMsg = '';
-    const v = r.headers.get('x-wissen-v') || '';
     let cur = null; try { cur = JSON.parse(localStorage.getItem(WK) || 'null'); } catch (_) {}
-    if (cur && cur.v === v && SEED.length) return false;
-    const w = await r.json(); if (!applyWissen(w)) return false;
-    try { localStorage.setItem(WK, JSON.stringify({v, w})); } catch (_) {}
+    if (cur && cur.v === f.sha && SEED.length) return false;
+    let w; try { w = JSON.parse(f.text); } catch (_) { wissenMsg = 'wissen.json ist kein gültiges JSON'; return false; }
+    if (!applyWissen(w)) { wissenMsg = 'wissen.json hat nicht das erwartete Format'; return false; }
+    try { localStorage.setItem(WK, JSON.stringify({v: f.sha, w})); } catch (_) {}
     return true;
-  } catch (_) { return false; }
+  } catch (e) { wissenMsg = e.msg || 'Wissen konnte nicht geladen werden'; return false; }
 }
 async function syncInit(){
   try {
@@ -1010,37 +1047,55 @@ async function syncInit(){
       const db = await claude.use('db'); if (!db) return;
       syncRef = db.doc('lexikon/state'); syncName = 'Claude-Konto'; syncKind = 'claude';
     } else {
-      const base = localStorage.getItem(URLK) || (window.PWA ? DEFAULT_SERVER : ''), key = localStorage.getItem(KEYK) || '';
-      if (!base && !/^https?:$/.test(location.protocol)) return;
-      if (!navigator.onLine && !key) return;
-      if (key) { syncRef = workerRef(base, key); syncName = 'deinem Server'; syncKind = 'worker'; wissenNew = await loadWissen(base, key); }
-      else if (await isLexServer(base)) { syncKind = 'worker'; syncName = 'deinem Server'; setSync('auth'); return; }
-      else return;
+      const c = ghConf(); syncKind = 'github'; syncName = 'GitHub (' + c.repo + ')';
+      if (!c.token) { if (/^https?:$/.test(location.protocol)) setSync('auth'); return; }
+      if (!navigator.onLine) { setSync('err'); window.addEventListener('online', () => location.reload(), {once: true}); return; }
+      syncRef = githubRef(c); wissenNew = await loadWissen(c);
     }
     await pullNow();
     if (!root.c.length && SEED.length) { root = fromSeed(SEED); resetAll(); }
     else if (wissenNew) { const f = focus && focus.id; upgradeSeed(root); resetAll(); if (f && index.get(f)) setFocus(index.get(f), true); }
     document.addEventListener('visibilitychange', () => { if (!document.hidden) pullNow(); });
     window.addEventListener('online', pullNow);
-  } catch (e) { syncFail(e); }
+  } catch (e) { if (e && e.msg) wissenMsg = e.msg; syncFail(e); }
+}
+async function ghTest(c, out){
+  const lines = [], add = (ok, t) => { lines.push((ok ? '✅ ' : '❌ ') + t); out.innerHTML = lines.map(esc).join('<br>'); };
+  out.textContent = 'Teste …';
+  if (!/^[\w.-]+\/[\w.-]+$/.test(c.repo)) { add(false, 'Repo muss so aussehen: name/repo'); return; }
+  if (!c.token) { add(false, 'Token fehlt'); return; }
+  const api = ghApi(c);
+  try {
+    const r = await api.repo();
+    add(true, 'Repo gefunden: ' + r.full_name);
+    add(r.private, r.private ? 'Repo ist privat' : 'ACHTUNG: Repo ist öffentlich!');
+    add(!!(r.permissions && r.permissions.push), r.permissions && r.permissions.push ? 'Token darf schreiben (Sync möglich)' : 'Token darf nicht schreiben – Contents: Read and write freigeben');
+  } catch (e) { add(false, e.msg || 'GitHub nicht erreichbar'); return; }
+  try { const w = await api.read(WISSEN_FILE); add(!!w, w ? 'wissen.json gefunden' : 'wissen.json fehlt im Repo'); } catch (e) { add(false, 'wissen.json: ' + (e.msg || 'Fehler')); }
+  try { const s = await api.read(STATE_FILE); add(true, s ? 'Dein Stand (' + STATE_FILE + ') ist vorhanden' : 'Noch kein gespeicherter Stand – wird beim ersten Abgleich angelegt'); } catch (e) { add(false, STATE_FILE + ': ' + (e.msg || 'Fehler')); }
+  add(!!(c.name && c.email) || true, c.name && c.email ? 'Commits als ' + c.name + ' <' + c.email + '>' : 'Commits laufen unter deinem GitHub-Konto (Name/E-Mail optional)');
 }
 function syncDialog(){
-  const d = $('dlg'), base = localStorage.getItem(URLK) || (window.PWA ? DEFAULT_SERVER : ''), has = !!localStorage.getItem(KEYK), here = /^https?:$/.test(location.protocol);
-  d.innerHTML = '<h3>Abgleich mit deinem Server</h3><div style="display:flex;flex-direction:column;gap:8px;min-width:250px">' +
-    '<div class="empty" style="font-size:12px">Hier trägst du den Sync-Schlüssel ein, den du bei Cloudflare festgelegt hast. Danach gleichen sich Handy und Mac automatisch ab.</div>' +
-    '<label style="font-size:12px">Sync-Schlüssel<input id="sk" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" style="width:100%;padding:8px;margin-top:3px" placeholder="' + (has ? '(gespeichert – zum Ändern neu eingeben)' : 'Schlüssel einfügen') + '"></label>' +
-    '<label style="font-size:12px">Server-Adresse ' + (here ? '(nur nötig, wenn du diese Seite NICHT von Cloudflare geöffnet hast)' : '') + '<input id="su" type="url" autocapitalize="off" spellcheck="false" style="width:100%;padding:8px;margin-top:3px" placeholder="https://lernlexikon-pflege.NAME.workers.dev" value="' + esc(base) + '"></label>' +
-    '<button class="btn" id="ss">Speichern und abgleichen</button>' + (has ? '<button class="btn dng" id="sx">Abgleich beenden</button>' : '') + '<button class="btn" id="sc">Schließen</button></div>';
+  const d = $('dlg'), c = ghConf();
+  const f = (id, label, val, type, ph, hint) => '<label style="font-size:12px;display:block">' + label + '<input id="' + id + '" type="' + type + '" autocomplete="off" autocapitalize="off" spellcheck="false" style="width:100%;padding:8px;margin-top:3px;box-sizing:border-box" placeholder="' + esc(ph) + '" value="' + esc(val) + '"></label>' + (hint ? '<div class="empty" style="font-size:11px;margin:-4px 0 2px">' + hint + '</div>' : '');
+  d.innerHTML = '<h3>Einstellungen · Sync mit GitHub</h3><div style="display:flex;flex-direction:column;gap:8px;min-width:260px;max-width:420px">' +
+    f('g_repo', 'Repo (privat)', c.repo, 'text', 'name/Knowledge', 'Dort liegen wissen.json und dein Stand lexikon-stand.json.') +
+    f('g_tok', 'GitHub-Token', '', 'password', c.token ? '(gespeichert – nur zum Ändern neu eingeben)' : 'github_pat_…', 'Fine-grained Token, nur für dieses Repo, „Contents: Read and write“. Bleibt nur auf diesem Gerät.') +
+    f('g_dev', 'Gerätename', c.device, 'text', ghDevice(c), 'Erscheint in den Commits: „Sync from …“.') +
+    f('g_name', 'Commit-Name (optional)', c.name, 'text', 'z. B. Sarah') +
+    f('g_mail', 'Commit-E-Mail (optional)', c.email, 'email', 'z. B. sarah@…') +
+    f('g_br', 'Branch', c.branch, 'text', 'main') +
+    '<div id="g_out" class="empty" style="font-size:12px;line-height:1.5"></div>' +
+    '<button class="btn" id="g_test">Verbindung testen</button>' +
+    '<button class="btn pri" id="g_save">Speichern und abgleichen</button>' +
+    (c.token ? '<button class="btn dng" id="g_off">Sync auf diesem Gerät beenden</button>' : '') +
+    '<button class="btn" id="g_close">Schließen</button></div>';
   d.showModal();
-  $('sc').onclick = () => d.close();
-  $('ss').onclick = () => {
-    const k = $('sk').value.trim(), u = $('su') ? $('su').value.trim() : base;
-    if (k) localStorage.setItem(KEYK, k);
-    if (u) localStorage.setItem(URLK, u); else localStorage.removeItem(URLK);
-    if (!localStorage.getItem(KEYK)) { alert('Bitte den Schlüssel eintragen.'); return; }
-    location.reload();
-  };
-  if ($('sx')) $('sx').onclick = () => { localStorage.removeItem(KEYK); localStorage.removeItem(URLK); location.reload(); };
+  const read = () => { const o = ghConf(); o.repo = $('g_repo').value.trim(); const t = $('g_tok').value.trim(); if (t) o.token = t; o.device = $('g_dev').value.trim(); o.name = $('g_name').value.trim(); o.email = $('g_mail').value.trim(); o.branch = $('g_br').value.trim() || 'main'; return o; };
+  $('g_close').onclick = () => d.close();
+  $('g_test').onclick = () => ghTest(read(), $('g_out'));
+  $('g_save').onclick = () => { const o = read(); if (!o.token) { $('g_out').textContent = '❌ Bitte den Token eintragen.'; return; } localStorage.setItem(GHK, JSON.stringify(o)); location.reload(); };
+  if ($('g_off')) $('g_off').onclick = () => { const o = ghConf(); o.token = ''; localStorage.setItem(GHK, JSON.stringify(o)); location.reload(); };
 }
 $('sync').onclick = () => { if (syncKind !== 'claude') syncDialog(); };
 
