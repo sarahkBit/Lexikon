@@ -29,6 +29,10 @@ async function route(r){ const q=r.request(), u=new URL(q.url()), h=q.headers();
  await B.goto('http://localhost:8803/#s1.1.1'); await B.waitForTimeout(1500); await B.click('#pbody .blk p'); await B.click('#reader .rrow:nth-child(4) .addn',{force:true}); await B.fill('#ned','Notiz vom iPhone'); await B.click('[data-act=savenote]'); await B.waitForTimeout(6000);
  await A.evaluate(()=>document.dispatchEvent(new Event('visibilitychange'))); await A.waitForTimeout(2500);
  console.log('7 Mac sieht iPhone:', await A.evaluate(()=>__lex.index.get('s1.1.1').nt.map(n=>n.t).join(',')), '| commits', JSON.stringify(commits));
+ // Notiz bearbeiten auf dem iPhone, Mac sieht die Änderung
+ await B.click('#reader .note:has-text("Notiz vom Mac") [data-act=editnote]'); await B.fill('#nedit','Notiz vom Mac, am iPhone bearbeitet'); await B.click('[data-act=savenoteedit]'); await B.waitForTimeout(6000);
+ await A.evaluate(()=>document.dispatchEvent(new Event('visibilitychange'))); await A.waitForTimeout(2500);
+ console.log('7b Bearbeitung synchron:', await A.evaluate(()=>__lex.index.get('s1.1.1').nt.map(n=>n.t).join(',')), '| letzter Commit', JSON.stringify(commits.slice(-1)));
  // Wissens-Update
  const W=JSON.parse(files['wissen.json']); W.texte['1.1.3']=(W.texte['1.1.3']||'')+'\n\nNEU AUS DEM REPO'; files['wissen.json']=JSON.stringify(W);
  await A.reload(); await A.waitForTimeout(3000); console.log('8 Wissens-Update da:', await A.evaluate(()=>__lex.index.get('s1.1.3').x.includes('NEU AUS DEM REPO')), 'Notizen bleiben', await A.evaluate(()=>__lex.index.get('s1.1.1').nt.length));

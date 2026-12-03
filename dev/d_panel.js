@@ -1,5 +1,5 @@
 /* ===== Seitenleiste, Notizen, Suche, Start ===== */
-let editing = false, noteAt = null, readerOpen = false, readerNode = null;
+let editing = false, noteAt = null, noteEdit = null, readerOpen = false, readerNode = null;
 function readList(){ const o = []; (function w(n){ if (hasContent(n) || n === focus) o.push(n); n.c.forEach(w); })(root); return o; }
 function renderReader(){
   const R = $('reader'), n = focus;
@@ -27,6 +27,7 @@ function renderReader(){
   R.innerHTML = h; R.classList.add('on'); document.body.classList.add('rd');
   R.querySelector('.rscroll').scrollTop = keep; readerNode = n;
   if (noteAt !== null) { const t = $('ned'); if (t) t.focus(); }
+  if (noteEdit !== null) focusNoteEdit();
 }
 function blocks(t){ return t && t.trim() ? t.replace(/^(##.*)$/gm, '\n\n$1\n\n').split(/\n{2,}/).map(s => s.replace(/^\s+|\s+$/g, '')).filter(Boolean) : []; }
 function inline(s){ return esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>'); }
@@ -40,8 +41,10 @@ function renderBlock(b){
   return o;
 }
 function noteHTML(nt){
-  return '<div class="note" data-nid="' + nt.id + '"><div>' + esc(nt.t).replace(/\n/g, '<br>') + '</div><div class="acts"><button class="ok" data-act="adopt">↳ In den Text übernehmen</button><button data-act="delnote">Löschen</button></div></div>';
+  if (noteEdit === nt.id) return '<div class="note" data-nid="' + nt.id + '" style="background:#fffbe0"><textarea id="nedit" style="min-height:56px">' + esc(nt.t) + '</textarea><div class="acts"><button class="ok" data-act="savenoteedit">Änderung speichern</button><button data-act="cancelnoteedit">Abbrechen</button></div></div>';
+  return '<div class="note" data-nid="' + nt.id + '"><div>' + esc(nt.t).replace(/\n/g, '<br>') + '</div><div class="acts"><button class="ok" data-act="adopt">↳ In den Text übernehmen</button><button data-act="editnote">✎ Bearbeiten</button><button data-act="delnote">Löschen</button></div></div>';
 }
+function focusNoteEdit(){ const t = $('nedit'); if (t) { t.focus(); t.setSelectionRange(t.value.length, t.value.length); } }
 function noteEditor(a){
   return '<div class="note" style="background:#fffbe0"><textarea id="ned" placeholder="Randnotiz zu dieser Stelle …" style="min-height:56px"></textarea><div class="acts"><button class="ok" data-act="savenote" data-a="' + a + '">Notiz speichern</button><button data-act="cancelnote">Abbrechen</button></div></div>';
 }
@@ -79,6 +82,7 @@ function renderPanel(){
   pb.innerHTML = h;
   if (editing) { const t = $('tin'); if (t && n === root) t.disabled = true; }
   if (noteAt !== null && !readerOpen) { const t = $('ned'); if (t) t.focus(); }
+  if (noteEdit !== null && !readerOpen) focusNoteEdit();
   renderReader();
 }
 function renderCrumbs(){
@@ -112,7 +116,7 @@ function act(a, el){
   const n = focus;
   if (a === 'closep') { $('panel').classList.add('hide'); document.body.classList.add('phide'); $('toggle').textContent = '☰ Details'; if (!userCam) fit(); }
   else if (a === 'ropen') { readerOpen = true; renderPanel(); }
-  else if (a === 'rclose') { readerOpen = false; noteAt = null; renderPanel(); }
+  else if (a === 'rclose') { readerOpen = false; noteAt = null; noteEdit = null; renderPanel(); }
   else if (a === 'redit') { readerOpen = false; editing = true; renderPanel(); }
   else if (a === 'rprev' || a === 'rnext') { const L = readList(), i = L.indexOf(n), t = L[i + (a === 'rnext' ? 1 : -1)]; if (t) setFocus(t); }
   else if (a === 'edit') { editing = true; renderPanel(); }
@@ -124,7 +128,16 @@ function act(a, el){
     editing = false; if (rn) refreshAll(); else save();
     E.forEach(styleEl); renderPanel(); renderCrumbs(); sync();
   }
-  else if (a === 'addnote') { noteAt = +el.getAttribute('data-a'); renderPanel(); }
+  else if (a === 'addnote') { noteAt = +el.getAttribute('data-a'); noteEdit = null; renderPanel(); }
+  else if (a === 'editnote') { noteEdit = el.closest('.note').getAttribute('data-nid'); noteAt = null; renderPanel(); }
+  else if (a === 'cancelnoteedit') { noteEdit = null; renderPanel(); }
+  else if (a === 'savenoteedit') {
+    const id = el.closest('.note').getAttribute('data-nid'), nt = n.nt.find(t => t.id === id), v = $('nedit').value.trim();
+    noteEdit = null;
+    if (nt && v && v !== nt.t) { nt.t = v; save(); }
+    else if (nt && !v) { ask('Die Notiz ist leer. Ganz löschen?', null, () => { n.nt = n.nt.filter(t => t.id !== id); save(); renderPanel(); E.forEach(styleEl); }, 'Löschen'); }
+    renderPanel(); E.forEach(styleEl);
+  }
   else if (a === 'cancelnote') { noteAt = null; renderPanel(); }
   else if (a === 'savenote') {
     const v = $('ned').value.trim(); if (v) n.nt.push({id: newId(), t: v, a: +el.getAttribute('data-a')});
@@ -157,10 +170,10 @@ function act(a, el){
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-act]'); if (b) { act(b.getAttribute('data-act'), b); return; }
   const bk = e.target.closest('#pbody .blk'); if (bk && !editing && !e.target.closest('button,textarea,a')) { readerOpen = true; renderPanel(); return; }
-  const g = e.target.closest('[data-go]'); if (g) { editing = false; noteAt = null; setFocus(index.get(g.getAttribute('data-go'))); }
+  const g = e.target.closest('[data-go]'); if (g) { editing = false; noteAt = null; noteEdit = null; setFocus(index.get(g.getAttribute('data-go'))); }
 });
 $('toggle').onclick = () => { $('panel').classList.remove('hide'); document.body.classList.remove('phide'); if (!userCam) fit(); };
-{ const sf = setFocus; setFocus = function (n, j) { editing = false; noteAt = null; $('panel').classList.remove('hide'); document.body.classList.remove('phide'); sf(n, j); }; }
+{ const sf = setFocus; setFocus = function (n, j) { editing = false; noteAt = null; noteEdit = null; $('panel').classList.remove('hide'); document.body.classList.remove('phide'); sf(n, j); }; }
 
 /* ----- Suche ----- */
 const q = $('q'), res = $('res');
@@ -182,7 +195,7 @@ q.addEventListener('input', () => {
 });
 res.addEventListener('click', e => { const d = e.target.closest('[data-r]'); if (d) { setFocus(index.get(d.getAttribute('data-r'))); res.style.display = 'none'; q.value = ''; q.blur(); } });
 document.addEventListener('keydown', e => {
-  if (e.key === 'Escape') { res.style.display = 'none'; q.blur(); if (readerOpen && !$('dlg').open) { readerOpen = false; noteAt = null; renderPanel(); } }
+  if (e.key === 'Escape') { res.style.display = 'none'; q.blur(); if (readerOpen && !$('dlg').open) { readerOpen = false; noteAt = null; noteEdit = null; renderPanel(); } }
   else if (readerOpen && !/TEXTAREA|INPUT/.test(document.activeElement.tagName) && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) act(e.key === 'ArrowRight' ? 'rnext' : 'rprev', document.body);
 });
 
