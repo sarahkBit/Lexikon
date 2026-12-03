@@ -974,7 +974,7 @@ function workerRef(base, key){
   return {
     async get(){
       const r = await fetch(u, {headers: H, cache: 'no-store'});
-      if (r.status === 404) return null;
+      if (r.status === 404) { if (r.headers.get('x-lexikon') !== '1') throw new Error('kein Server'); return null; }
       chk(r);
       if (!(r.headers.get('content-type') || '').includes('json')) throw new Error('kein Server');
       return await r.json();
@@ -993,7 +993,7 @@ async function isLexServer(base){
 async function loadWissen(base, key){
   try {
     const r = await fetch(String(base || '').replace(/\/+$/, '') + '/api/wissen', {headers: {'Authorization': 'Bearer ' + key}, cache: 'no-store'});
-    if (!r.ok) { try { const j = await r.json(); wissenMsg = j.hint || j.error || ('Fehler ' + r.status); } catch (_) { wissenMsg = 'Fehler ' + r.status; } return false; }
+    if (!r.ok) { try { const j = await r.json(); wissenMsg = j.hint || j.error || ('Fehler ' + r.status); } catch (_) { wissenMsg = r.status === 404 ? 'Unter dieser Adresse läuft kein Lexikon-Server. Öffne die Seite von Cloudflare oder trage dessen Adresse im Abgleich-Dialog ein.' : 'Fehler ' + r.status; } return false; }
     wissenMsg = '';
     const v = r.headers.get('x-wissen-v') || '';
     let cur = null; try { cur = JSON.parse(localStorage.getItem(WK) || 'null'); } catch (_) {}
@@ -1028,7 +1028,7 @@ function syncDialog(){
   d.innerHTML = '<h3>Abgleich mit deinem Server</h3><div style="display:flex;flex-direction:column;gap:8px;min-width:250px">' +
     '<div class="empty" style="font-size:12px">Hier trägst du den Sync-Schlüssel ein, den du bei Cloudflare festgelegt hast. Danach gleichen sich Handy und Mac automatisch ab.</div>' +
     '<label style="font-size:12px">Sync-Schlüssel<input id="sk" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" style="width:100%;padding:8px;margin-top:3px" placeholder="' + (has ? '(gespeichert – zum Ändern neu eingeben)' : 'Schlüssel einfügen') + '"></label>' +
-    (here && !base ? '' : '<label style="font-size:12px">Server-Adresse<input id="su" type="url" autocapitalize="off" spellcheck="false" style="width:100%;padding:8px;margin-top:3px" placeholder="https://… .workers.dev" value="' + esc(base) + '"></label>') +
+    '<label style="font-size:12px">Server-Adresse ' + (here ? '(nur nötig, wenn du diese Seite NICHT von Cloudflare geöffnet hast)' : '') + '<input id="su" type="url" autocapitalize="off" spellcheck="false" style="width:100%;padding:8px;margin-top:3px" placeholder="https://lernlexikon-pflege.NAME.workers.dev" value="' + esc(base) + '"></label>' +
     '<button class="btn" id="ss">Speichern und abgleichen</button>' + (has ? '<button class="btn dng" id="sx">Abgleich beenden</button>' : '') + '<button class="btn" id="sc">Schließen</button></div>';
   d.showModal();
   $('sc').onclick = () => d.close();

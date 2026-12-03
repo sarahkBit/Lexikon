@@ -31,7 +31,7 @@ function corsHeaders(request, env) {
     'access-control-allow-origin': origin,
     'access-control-allow-headers': 'authorization, content-type',
     'access-control-allow-methods': 'GET, PUT, OPTIONS',
-    'access-control-expose-headers': 'x-wissen-v',
+    'access-control-expose-headers': 'x-wissen-v, x-lexikon',
     'access-control-max-age': '86400',
     'vary': 'Origin',
   };

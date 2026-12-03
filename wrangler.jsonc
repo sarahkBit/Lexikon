@@ -14,9 +14,6 @@
 
   // Speicher für deine Daten. Ohne "id" legt Cloudflare ihn beim ersten Deploy automatisch an.
   // Falls das nicht klappt: siehe ANLEITUNG.md, Abschnitt "Wenn der Speicher fehlt".
-  "kv_namespaces": [{ "binding": "LEX" }],
-
-  // Zusätzliche Adressen, die den Server von außen ansprechen dürfen (nur nötig, wenn die App
-  // woanders liegt, z. B. GitHub Pages). Normalfall: leer lassen.
-  "vars": { "ALLOWED_ORIGINS": "" }
+  "kv_namespaces": [{ "binding": "LEX" }]
+  // Hinweis: ALLOWED_ORIGINS (siehe ANLEITUNG.md) wird bei Cloudflare als Secret eingetragen, nicht hier.
 }
