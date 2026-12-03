@@ -1,0 +1,1058 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-192.png"><meta name="theme-color" content="#4a2e1b"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Lexikon"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><script>window.PWA=true</script><title>Lernlexikon Pflege</title>
+<style>
+:root{
+ --font:"Iowan Old Style","Palatino Linotype",Palatino,"Book Antiqua",Georgia,Caladea,"Bitstream Charter",serif;
+ --paper:#fbf3df;--paper2:#f3e7cc;--ink:#3a2a1d;--mute:#7a6246;--leather:#4a2e1b;--leather2:#33200f;--gold:#c9a24b;--gold2:#e8c97a;
+ --wine:#7a2430;--line:#cdb88a;--note:#fff0a8;--noteb:#d9b43a;--acc:#7a2430
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;font-family:var(--font);color:var(--ink);background:var(--leather2);-webkit-text-size-adjust:100%}
+#app{display:flex;flex-direction:column;height:100vh}
+@supports(height:100dvh){#app{height:100dvh}}
+header{display:flex;gap:10px;align-items:center;padding:9px 12px;background:linear-gradient(#573620,#3a2412);border-bottom:3px solid var(--gold);box-shadow:0 2px 0 #2a180a, 0 4px 10px rgba(0,0,0,.35);z-index:5}
+header h1{font-size:17px;margin:0;color:var(--gold2);white-space:nowrap;font-weight:600;letter-spacing:.07em;font-variant:small-caps;text-shadow:0 1px 0 #2a180a;display:flex;align-items:center;gap:8px}
+header h1 svg{flex:none}
+#q{flex:1;min-width:0;border:1px solid #8a6a3a;border-radius:18px;padding:7px 14px;font:inherit;font-size:14px;background:var(--paper2);color:var(--ink);outline:none;box-shadow:inset 0 1px 3px rgba(60,35,10,.25)}
+#q::placeholder{color:#9b8260;font-style:italic}
+#q:focus{border-color:var(--gold2);background:#fff8e6}
+button{font:inherit;cursor:pointer}
+.btn{border:1px solid #a98a55;background:linear-gradient(#fff8e6,#f1e3bf);border-radius:7px;padding:6px 11px;font-size:13.5px;color:var(--ink);box-shadow:0 1px 0 rgba(255,255,255,.6) inset,0 1px 2px rgba(60,35,10,.2)}
+.btn:hover{border-color:var(--wine);color:var(--wine)}
+.btn.pri{background:linear-gradient(#6a4429,#4a2e1b);color:#f6e3b0;border-color:var(--gold);text-shadow:0 1px 0 rgba(0,0,0,.4)}
+.btn.pri:hover{color:#fff;border-color:var(--gold2)}
+.btn.dng{color:#9b2c1d}.btn.sm{padding:3px 9px;font-size:12.5px}
+header .btn{background:linear-gradient(#6a4429,#4a2e1b);color:var(--gold2);border-color:#8a6a3a}
+#crumbs{display:flex;gap:5px;align-items:center;padding:6px 12px;font-size:13px;color:var(--mute);overflow-x:auto;white-space:nowrap;background:linear-gradient(#ead9b0,#e3d0a2);border-bottom:1px solid #b79a62;z-index:4;font-style:italic}
+#crumbs a{color:var(--wine);cursor:pointer;padding:2px 5px;border-radius:5px;font-style:normal}
+#crumbs a:hover{background:rgba(122,36,48,.1)}
+#crumbs b{color:var(--ink);padding:2px 5px;font-style:normal}
+main{position:relative;flex:1;min-height:0;overflow:hidden;background:#e9d9b0}
+main::after{content:"";position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 150px rgba(74,40,12,.42),inset 0 0 30px rgba(74,40,12,.25);z-index:2}
+#map{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab;
+ background-color:#efe0b8;
+ background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' seed='4'/><feColorMatrix values='0 0 0 0 .45  0 0 0 0 .3  0 0 0 0 .12  0 0 0 .5 0'/></filter><rect width='100%' height='100%' filter='url(%23n)' opacity='.38'/></svg>"),radial-gradient(ellipse at 50% 35%,#f8edcf 0%,#efdfb6 55%,#dfc88f 100%)}
+#map.drag{cursor:grabbing}
+.nd{cursor:pointer}
+.nd .bk{filter:drop-shadow(1px 2px 1.5px rgba(60,35,10,.38))}
+.nd .pill{stroke-width:1.4}
+.nd text{pointer-events:none;font-family:var(--font)}
+.nd.sel .bk{filter:drop-shadow(0 0 6px rgba(232,201,122,.95)) drop-shadow(1px 2px 1px rgba(60,35,10,.4))}
+.nd.sel .pill{stroke-width:2.6}
+.nd.sel circle.pill{filter:drop-shadow(0 0 7px rgba(232,201,122,.95))}
+#panel{position:absolute;top:0;right:0;bottom:0;width:390px;max-width:100%;
+ background:linear-gradient(90deg,rgba(110,70,25,.22),rgba(110,70,25,0) 34px),url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='200' height='200'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' seed='9'/><feColorMatrix values='0 0 0 0 .5  0 0 0 0 .35  0 0 0 0 .15  0 0 0 .35 0'/></filter><rect width='100%' height='100%' filter='url(%23n)' opacity='.3'/></svg>"),var(--paper);
+ border-left:2px solid #8a6a3a;box-shadow:-12px 0 30px rgba(40,20,5,.4);display:flex;flex-direction:column;z-index:4;transition:transform .25s}
+#panel.hide{transform:translateX(100%)}
+#phead{padding:12px 16px 4px 22px}
+#phead .num{font-size:12px;font-weight:700;letter-spacing:.14em;text-transform:uppercase}
+#phead h2{margin:3px 0 0;font-size:23px;line-height:1.2;font-weight:600;color:#2f2013}
+#phead input.tin{width:100%;font:inherit;font-size:20px;font-weight:600;padding:4px 6px;border:1px solid var(--gold);border-radius:6px;background:#fffaf0;color:var(--ink)}
+#phead::after{content:"❦";display:block;text-align:center;color:var(--gold);font-size:18px;margin-top:2px;border-bottom:1px solid var(--line);padding-bottom:4px;line-height:1.2}
+#pbody{flex:1;overflow:auto;padding:12px 18px 28px 24px;-webkit-overflow-scrolling:touch}
+.row{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 10px}
+.blk{position:relative;margin:0 0 9px;padding-right:28px;font-size:15.5px;line-height:1.6}
+.blk ul{margin:2px 0;padding-left:20px}.blk li{margin:2px 0}.blk li::marker{color:var(--gold)}
+.blk h4{margin:10px 0 3px;font-size:13px;color:var(--wine);text-transform:uppercase;letter-spacing:.1em}
+.blk p{margin:0}
+.blk b{color:#2a1a0c}
+.blk.dc p::first-letter{float:left;font-size:3em;line-height:.82;padding:4px 7px 0 0;color:var(--wine);font-weight:600}
+.addn{position:absolute;right:0;top:2px;border:1px solid var(--line);background:var(--paper2);border-radius:50%;width:22px;height:22px;line-height:18px;padding:0;color:var(--mute);font-size:14px;opacity:.55}
+.blk:hover .addn,.addn:focus{opacity:1;color:#8a6d00;border-color:var(--noteb);background:#fff6c8}
+.note{background:var(--note);background-image:linear-gradient(transparent 23px,rgba(180,140,40,.18) 24px);background-size:100% 24px;border-radius:2px 6px 6px 2px;padding:6px 10px 8px;margin:4px 0 12px 14px;font-size:14px;position:relative;box-shadow:1px 2px 4px rgba(60,35,10,.28);transform:rotate(-.4deg)}
+.note::before{content:"Randnotiz";display:block;font-size:10.5px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:#8a6d00;margin-bottom:1px}
+.note::after{content:"";position:absolute;top:-6px;left:14px;width:46px;height:12px;background:rgba(201,162,75,.45);transform:rotate(-2deg);box-shadow:0 1px 2px rgba(60,35,10,.15)}
+.note .acts{display:flex;gap:6px;margin-top:6px;flex-wrap:wrap}
+.note .acts button{border:1px solid var(--noteb);background:#fff9d6;border-radius:6px;font-size:12px;padding:2px 8px;color:#6d5600;font-family:inherit}
+.note .acts button.ok{background:#e4efd0;border-color:#8aa060;color:#2f5518}
+textarea{width:100%;font:inherit;font-size:15px;border:1px solid var(--line);border-radius:8px;padding:8px;resize:vertical;min-height:70px;outline:none;background:#fffaf0;color:var(--ink)}
+textarea:focus{border-color:var(--gold)}
+textarea.big{min-height:280px;font-family:ui-monospace,Menlo,monospace;font-size:13px}
+.empty{color:var(--mute);font-style:italic;font-size:14.5px;padding:6px 0}
+h5{margin:16px 0 6px;font-size:11.5px;text-transform:uppercase;letter-spacing:.14em;color:var(--wine);font-weight:700;display:flex;align-items:center;gap:8px}
+h5::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,var(--line),transparent)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1px solid #b79a62;background:linear-gradient(#fffaf0,#f1e5c4);border-radius:3px;padding:3px 10px;font-size:13px;cursor:pointer;box-shadow:0 1px 1px rgba(60,35,10,.15)}
+.chip:hover{border-color:var(--wine);color:var(--wine)}
+.chip i{display:inline-block;width:6px;height:11px;margin-right:6px;background:#b8312f;clip-path:polygon(0 0,100% 0,100% 100%,50% 72%,0 100%);vertical-align:-1px}
+#res{position:absolute;top:0;left:10px;right:10px;max-width:580px;background:var(--paper);border:1px solid #8a6a3a;border-radius:0 0 10px 10px;box-shadow:0 10px 26px rgba(40,20,5,.45);z-index:6;max-height:60%;overflow:auto;display:none}
+#res div{padding:9px 14px;border-bottom:1px solid #e3d3ab;cursor:pointer;font-size:14.5px}
+#res div:hover{background:#f3e3b8}#res small{color:var(--mute);display:block;font-style:italic}
+#legend{position:absolute;left:56px;top:10px;background:rgba(251,243,223,.94);border:1px solid #a98a55;border-radius:4px;padding:8px 12px;font-size:12.5px;color:var(--mute);max-width:330px;z-index:3;line-height:1.5;box-shadow:0 2px 6px rgba(60,35,10,.25)}
+#legend b{color:var(--ink)}
+#legend a{color:var(--wine)}
+.rib{display:inline-block;width:8px;height:13px;background:#b8312f;clip-path:polygon(0 0,100% 0,100% 100%,50% 74%,0 100%);vertical-align:-2px}
+.tab{display:inline-block;width:11px;height:11px;border-radius:50%;background:#e8c14a;border:1px solid #9a7a1a;vertical-align:-1px}
+#zoomc{position:absolute;left:10px;top:10px;display:flex;flex-direction:column;gap:6px;z-index:3}
+#zoomc .btn{width:36px;height:36px;padding:0;font-size:18px;background:linear-gradient(#6a4429,#4a2e1b);color:var(--gold2);border-color:var(--gold)}
+#toggle{position:absolute;right:12px;top:12px;z-index:5;display:none}
+body.phide #toggle{display:block}
+dialog{border:2px solid #8a6a3a;border-radius:8px;padding:18px;max-width:92vw;background:var(--paper);color:var(--ink);font-family:var(--font);box-shadow:0 12px 40px rgba(0,0,0,.5)}
+dialog::backdrop{background:rgba(40,20,5,.55)}
+dialog h3{margin:0 0 10px;font-size:18px;color:var(--wine)}
+@media (max-width:820px){
+ #panel{top:auto;left:0;width:100%;height:42%;border-left:none;border-top:2px solid #8a6a3a;box-shadow:0 -8px 22px rgba(40,20,5,.4);background:linear-gradient(180deg,rgba(110,70,25,.18),rgba(110,70,25,0) 20px),var(--paper)}
+ #panel.hide{transform:translateY(100%)}
+ #toggle{top:auto;bottom:12px}
+ #legend{display:none}
+ header h1 span{display:none}
+ #pbody{padding-left:18px}
+}
+
+/* ===== Lese-Ansicht ===== */
+#reader{display:none;position:fixed;inset:0;z-index:40;background:radial-gradient(ellipse at 50% 40%,#5b3a22 0%,#2e1b0e 100%);flex-direction:column}
+#reader.on{display:flex}
+body.rd{overflow:hidden}
+.rbar{display:flex;align-items:center;gap:8px;padding:8px 12px;background:linear-gradient(#4a2e1b,#33200f);border-bottom:2px solid var(--gold);color:var(--gold2)}
+.rbar .rcr{flex:1;min-width:0;font-size:12.5px;font-style:italic;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center}
+.rbar .btn{background:linear-gradient(#6a4429,#4a2e1b);color:var(--gold2);border-color:#8a6a3a}
+.rbar .btn:disabled{opacity:.35}
+.rbar .btn.pri{background:linear-gradient(#b8312f,#8a2433);color:#fbf0d6}
+.rscroll{flex:1;overflow:auto;padding:22px 12px 60px;-webkit-overflow-scrolling:touch}
+.rbook{max-width:1000px;margin:0 auto;background:var(--paper);border-radius:4px 10px 10px 4px;padding:34px 40px 44px;box-shadow:0 0 0 1px #8a6a3a,0 0 0 6px #6a4429,0 14px 40px rgba(0,0,0,.6);position:relative}
+.rbook h1{margin:2px 0 4px;font-size:30px;line-height:1.2}
+.rbook .rnum{font-size:13px;font-weight:700;letter-spacing:.14em}
+.rbook .orn{text-align:center;color:var(--gold);font-size:20px;border-bottom:1px solid var(--line);margin:4px 0 18px;padding-bottom:6px}
+.rrow{display:grid;grid-template-columns:minmax(0,1fr) 290px;gap:34px;align-items:start}
+.rrow .blk{font-size:18.5px;line-height:1.7;margin-bottom:12px;padding-right:0}
+.rrow .blk .addn{right:-30px;top:4px}
+.rrow .blk h4{font-size:14px}
+.rmar .note{margin:4px 0 10px 0}
+.rbook h5{margin:22px 0 8px}
+.rnav{display:flex;justify-content:space-between;gap:10px;margin-top:28px;border-top:1px solid var(--line);padding-top:14px}
+@media (max-width:820px){
+  .rscroll{padding:10px 6px 50px}
+  .rbook{padding:20px 18px 30px}
+  .rbook h1{font-size:23px}
+  .rrow{grid-template-columns:1fr;gap:0}
+  .rrow .blk{font-size:17px;padding-right:28px}
+  .rrow .blk .addn{right:0}
+  .rbar .rcr{display:none}
+  .rbar{flex-wrap:wrap}
+}
+
+#net{display:none;margin-left:8px;font-size:12px;color:#2e1b0e;background:var(--gold2);border-radius:10px;padding:2px 9px;white-space:nowrap}
+#sync{display:none;cursor:pointer;margin-left:8px;font-size:12px;color:#2e1b0e;background:#cfe0a8;border-radius:10px;padding:2px 9px;white-space:nowrap}
+#sync.bad{background:#e9b0a0}
+@media (max-width:820px){#net,#sync{font-size:10.5px;padding:2px 6px;margin-left:4px}}
+
+</style></head><body>
+<div id="app">
+<header><h1><svg width="22" height="22" viewBox="0 0 24 24"><path d="M3 5c3-1.5 6-1.5 9 .5 3-2 6-2 9-.5v13c-3-1.5-6-1.5-9 .5-3-2-6-2-9-.5z" fill="none" stroke="#e8c97a" stroke-width="1.6" stroke-linejoin="round"/><path d="M12 5.5v13" stroke="#e8c97a" stroke-width="1.6"/></svg><span>Lernlexikon Pflege</span></h1><input id="q" type="search" placeholder="Suchen …" autocomplete="off"><span id="sync"></span><span id="net"></span><button class="btn" id="menu" title="Sichern, Laden, Export">⋯</button></header>
+<nav id="crumbs"></nav>
+<main>
+<svg id="map" xmlns="http://www.w3.org/2000/svg"></svg>
+<div id="res"></div>
+<div id="zoomc"><button class="btn" id="zin" title="Vergrößern">＋</button><button class="btn" id="zout" title="Verkleinern">－</button><button class="btn" id="zfit" title="Ansicht einpassen">⌖</button></div>
+<div id="legend"><b>So geht’s:</b> Auf ein Buch tippen = öffnen, nochmal = zu. <b>Kleine Bücher</b> daneben sind Unterpunkte. <span class="rib"></span> Lesezeichen = Inhalt vorhanden (Text antippen = aufschlagen) · <span class="tab"></span> Zettel = Notiz. <a href="#" id="legendx" style="color:var(--acc)">Ausblenden</a></div>
+<button class="btn pri" id="toggle">☰ Details</button>
+<aside id="panel"><div id="phead"></div><div id="pbody"></div></aside>
+</main>
+</div>
+<div id="reader"></div>
+<dialog id="dlg"></dialog>
+<input type="file" id="file" accept="application/json,.json" style="display:none">
+<script>
+let SEED = [];
+let SEED_TEXT = {};
+/* ===== Kern: Datenmodell, Layout, Speicherung ===== */
+const STORE_KEY = 'lernlexikon-pflege-v1';
+const FONT = '"Iowan Old Style","Palatino Linotype",Palatino,"Book Antiqua",Georgia,Caladea,"Bitstream Charter",serif';
+const COL = ['#1f5f66','#2f5d3e','#a8431f','#7d5a3c','#5b3a6b','#8a2433','#6e3b2e','#3f5a7a','#9a6a1c','#25476b','#556b2f','#8b4a2b','#4e5d3a','#3d2b1f']; const COL_OLD = ['#0F5C66','#2e7d6b','#4a8f3c','#8a9a2b','#c28a00','#d2692b','#c4452d','#b23a6e','#7b4aa0','#4a5bb0','#2b7fb0','#1f9aa0','#5b6f74','#8a6a4a'];
+let root, index = new Map(), uid = 0;
+const WK = STORE_KEY + '-wissen';
+function applyWissen(w){ if (!w || !Array.isArray(w.kapitel) || !w.texte || typeof w.texte !== 'object') return false; SEED = w.kapitel; SEED_TEXT = w.texte; return true; }
+if (!SEED.length) { try { const c = JSON.parse(localStorage.getItem(WK) || 'null'); if (c) applyWissen(c.w); } catch (e) {} }
+
+function newId(){ return 'u' + Date.now().toString(36) + (uid++).toString(36); }
+function fromSeed(seed){
+  const mk = (t, c, path) => ({id: 's' + path, t, x: (SEED_TEXT[path] || ''), nt: [], c: c || []});
+  const STUB = '## Noch kein Wissen geladen\nDieses Lexikon holt seine Inhalte von deinem Server.\n\n- Tippe oben auf **⋯** und wähle **☁ Abgleich einrichten**.\n- Trage dort deinen **Sync-Schlüssel** ein.\n- Danach erscheinen die Bücher im Regal.\n- Schon eingerichtet? Unter **⋯** steht in der Statuszeile, was noch fehlt.';
+  const r = {id: 'root', t: 'Pflege', x: SEED_TEXT['root'] || (seed.length ? '' : STUB), nt: [], c: []};
+  seed.forEach((ch, i) => {
+    const n1 = mk(ch.title, [], String(i + 1));
+    ch.sections.forEach((s, j) => {
+      const n2 = mk(s.t, [], (i + 1) + '.' + (j + 1));
+      s.items.forEach((it, k) => n2.c.push(mk(it, [], (i + 1) + '.' + (j + 1) + '.' + (k + 1))));
+      n1.c.push(n2);
+    });
+    r.c.push(n1);
+  });
+  return r;
+}
+function clean(n){ return {id: n.id, t: n.t, x: n.x, nt: n.nt, c: n.c.map(clean)}; }
+function reindex(){
+  index = new Map();
+  const rec = (n, p, d, i, num) => {
+    n.parent = p; n.depth = d; n.idx = i; n.num = num; index.set(n.id, n);
+    n.col = d === 0 ? '#5a3a22' : d === 1 ? COL[(i) % COL.length] : p.col;
+    n.c.forEach((c, j) => rec(c, n, d + 1, j, d === 0 ? String(j + 1) : num + '.' + (j + 1)));
+  };
+  rec(root, null, 0, 0, '');
+}
+/* Neue Seed-Texte in gespeicherte Stände übernehmen, ohne eigene Änderungen zu überschreiben */
+function mergeStructure(r){
+  /* fehlende Einträge aus dem Wissen ergänzen (nur wenn sich die Struktur geändert hat) */
+  if (!SEED.length) return;
+  const sh = String(hash(JSON.stringify(SEED)));
+  if (localStorage.getItem(STORE_KEY + '-sh') === sh) return;
+  const add = (u, s) => s.c.forEach((sc, i) => {
+    const m = u.c.find(x => x.id === sc.id);
+    if (!m) u.c.splice(Math.min(i, u.c.length), 0, JSON.parse(JSON.stringify(sc)));
+    else add(m, sc);
+  });
+  add(r, fromSeed(SEED));
+  try { localStorage.setItem(STORE_KEY + '-sh', sh); } catch (e) {}
+}
+function upgradeSeed(r){
+  mergeStructure(r);
+  let map = {}; try { map = JSON.parse(localStorage.getItem(STORE_KEY + '-seeds') || '{}'); } catch (e) {}
+  const walk = n => {
+    const key = n.id === 'root' ? 'root' : (n.id[0] === 's' ? n.id.slice(1) : null);
+    if (key && SEED_TEXT[key] != null) {
+      const now = SEED_TEXT[key], cur = n.x || '';
+      if (cur !== now && (!cur.trim() || map[key] === String(hash(cur)) || (key === 'root' && cur.indexOf('Luftröhre (Trachea)') >= 0))) n.x = now;
+      if ((n.x || '') === now) map[key] = String(hash(now));
+    }
+    n.c.forEach(walk);
+  };
+  walk(r);
+  try { localStorage.setItem(STORE_KEY + '-seeds', JSON.stringify(map)); } catch (e) {}
+  return r;
+}
+function load(){
+  try { const s = localStorage.getItem(STORE_KEY); if (s) { const o = JSON.parse(s); if (o && o.id === 'root') return upgradeSeed(o); } } catch (e) {}
+  return null;
+}
+let saveT = null, saveOk = true;
+function saveNow(){
+  clearTimeout(saveT); saveT = null;
+  if (!root || !root.c.length) return; /* leerer Platzhalter darf nie gespeichert oder abgeglichen werden */
+  try { localStorage.setItem(STORE_KEY, JSON.stringify(clean(root))); localStorage.setItem(STORE_KEY + '-t', String(Date.now())); saveOk = true; } catch (e) { saveOk = false; }
+  if (window.onLocalSaved) window.onLocalSaved();
+}
+function save(){ clearTimeout(saveT); saveT = setTimeout(saveNow, 250); }
+window.addEventListener('pagehide', () => { if (saveT) saveNow(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden && saveT) saveNow(); });
+
+/* ===== Layout: Bronchialbaum ===== */
+const D2R = Math.PI / 180;
+const SHELF_Y0 = 150, SHELF_DY = 96, CAB_HW = 285, CH_X = 142;
+function shelfY(j){ return SHELF_Y0 + SHELF_DY * j; }
+function layout(){
+  const k = root.c.length, nl = Math.ceil(k / 2);
+  root.px = 0; root.py = 0; root.th = 0; root.side = 1;
+  root.c.forEach((c, i) => {
+    const left = i < nl, s = left ? -1 : 1, j = left ? i : i - nl;
+    measure(c);
+    c.side = s; c.th = 0;
+    c.px = s * CH_X; c.py = shelfY(j) - 7 - c.lw.h / 2;
+    c.qx = c.px; c.qy = c.py;
+  });
+  root.c.forEach(place);
+}
+function place(n){
+  const m = n.c.length; if (!m) return;
+  const r0 = n.depth === 1 ? 250 : n.depth === 2 ? 225 : 200, vs = 58;
+  const dymax = (m - 1) / 2 * vs, R = Math.max(r0, dymax / Math.sin(70 * D2R));
+  n.c.forEach((c, i) => {
+    const dy = (i - (m - 1) / 2) * vs, dx = Math.sqrt(Math.max(R * R - dy * dy, 0));
+    const X = dx * Math.cos(n.th) - dy * Math.sin(n.th), Y = dx * Math.sin(n.th) + dy * Math.cos(n.th);
+    c.side = n.side; c.th = Math.max(-30 * D2R, Math.min(30 * D2R, n.th + Math.atan2(dy, dx) * .5));
+    c.px = n.px + n.side * X; c.py = n.py + Y;
+    place(c);
+  });
+}
+
+/* ===== Pillen-Größen ===== */
+const cv = document.createElement('canvas').getContext ? document.createElement('canvas').getContext('2d') : null;
+function textW(s, fs, bold){
+  if (cv) { cv.font = (bold ? '700 ' : '400 ') + fs + 'px ' + FONT; return cv.measureText(s).width * 1.05; }
+  return s.length * fs * 0.56;
+}
+function wrap(s, fs, bold, maxW){
+  const words = s.split(/\s+/), lines = []; let cur = '';
+  for (const w of words) {
+    const t = cur ? cur + ' ' + w : w;
+    if (textW(t, fs, bold) > maxW && cur) { lines.push(cur); cur = w; } else cur = t;
+  }
+  if (cur) lines.push(cur);
+  if (lines.length > 3) { lines.length = 3; lines[2] = lines[2].replace(/.{0,2}$/, '…'); }
+  return lines;
+}
+function fsOf(n){ return n.depth === 1 ? 13.5 : n.depth === 2 ? 12.5 : 12; }
+function measure(n){
+  if (n.depth === 0) { n.lw = {lines: ['Pflege'], w: 92, h: 92, fs: 20}; return; }
+  const num = n.num + ' ';
+  if (n.depth >= 2) {
+    const fs = 12.5, lines = wrap(num + n.t, fs, false, 170);
+    const mw = Math.max.apply(null, lines.map(l => textW(l, fs, false)));
+    n.sp = {lines, fs, w: Math.max(36, Math.round(lines.length * (fs + 3) + 20)), h: Math.max(86, Math.round(mw + 48))};
+    n.lw = {lines, w: n.sp.w, h: n.sp.h, fs};
+    return;
+  }
+  const fs = fsOf(n), bold = true;
+  const lines = wrap(num + n.t, fs, bold, 150);
+  const w = Math.max.apply(null, lines.map(l => textW(l, fs, bold))) + 22 + 11;
+  n.lw = {lines, w, h: lines.length * (fs + 3) + 18, fs};
+}
+
+/* ===== Hilfen ===== */
+function shade(hex, f){
+  const n = parseInt(hex.slice(1), 16); let r = n >> 16, g = (n >> 8) & 255, bl = n & 255;
+  const t = f < 0 ? 0 : 255, p = Math.abs(f);
+  r = Math.round((t - r) * p + r); g = Math.round((t - g) * p + g); bl = Math.round((t - bl) * p + bl);
+  return '#' + ((1 << 24) + (r << 16) + (g << 8) + bl).toString(16).slice(1);
+}
+function hash(s){ let h = 7; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0; return h; }
+function pathOf(n){ const a = []; for (let p = n; p; p = p.parent) a.unshift(p); return a; }
+function esc(s){ return String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c])); }
+function hasContent(n){ return !!(n.x && n.x.trim()); }
+function snippet(n){
+  const t = (n.x || '').replace(/\*\*/g, '').replace(/^#+\s*/gm, '').replace(/^- /gm, '').trim().split('\n').filter(Boolean)[0] || '';
+  return t.length > 110 ? t.slice(0, 108) + '…' : t;
+}
+function toMarkdown(n, lvl){
+  lvl = lvl || 1; let o = '';
+  if (n.depth > 0) o += '#'.repeat(Math.min(lvl, 6)) + ' ' + n.num + ' ' + n.t + '\n\n';
+  if (hasContent(n)) o += n.x.trim() + '\n\n';
+  n.nt.forEach(t => { o += '> Notiz: ' + t.t.replace(/\n/g, ' ') + '\n\n'; });
+  n.c.forEach(c => { o += toMarkdown(c, n.depth === 0 ? 1 : lvl + 1); });
+  return o;
+}
+
+/* ===== Ansicht: SVG-Karte, Animation, Kamera ===== */
+const $ = id => document.getElementById(id);
+const NSV = 'http://www.w3.org/2000/svg';
+const svg = $('map');
+function se(tag, attrs, parent){
+  const e = document.createElementNS(NSV, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (parent) parent.appendChild(e);
+  return e;
+}
+const gW = se('g', {}, svg), gStatic = se('g', {}, gW), gEdge = se('g', {}, gW), gShelf = se('g', {}, gW), gNode = se('g', {}, gW);
+let SHELVES = [], BB = null;
+let focus, open, pathSet = new Set();
+let T = new Map(), V = new Map(), E = new Map();
+let cam = {x: 0, y: 300, k: .5}, camT = {x: 0, y: 300, k: .5}, userCam = false;
+
+/* ----- Zielzustände: Regalböden mit stehenden Büchern ----- */
+const PL = 16, LIFT = 12;
+function bbAdd(x0, y0, x1, y1){
+  if (!BB) BB = {x0, y0, x1, y1};
+  else { BB.x0 = Math.min(BB.x0, x0); BB.y0 = Math.min(BB.y0, y0); BB.x1 = Math.max(BB.x1, x1); BB.y1 = Math.max(BB.y1, y1); }
+}
+function placeShelf(p, s, st, base0, sel, connect, put){
+  const kids = p.c; kids.forEach(measure);
+  const MAXW = 420, GAP = 3, rows = []; let cur = [], cw = 0;
+  kids.forEach(k => { if (cur.length && cw + k.sp.w + GAP > MAXW) { rows.push(cur); cur = []; cw = 0; } cur.push(k); cw += k.sp.w + GAP; });
+  if (cur.length) rows.push(cur);
+  const XS = s * (CAB_HW + 16 + 34);
+  rows.forEach((row, ri) => {
+    const rw = row.reduce((a, k) => a + k.sp.w, 0) + GAP * (row.length - 1), rh = Math.max.apply(null, row.map(k => k.sp.h));
+    st.b = st.b === null ? base0 : st.b + PL + 8 + rh + 26;
+    const x0 = s > 0 ? XS : XS - rw;
+    let x = x0;
+    row.forEach(k => { put(k, x + k.sp.w / 2, st.b - k.sp.h / 2 - (k === sel ? LIFT : 0), 1, 1); x += k.sp.w + GAP; });
+    const px0 = (connect && ri === 0 && s < 0) ? x0 - 14 : x0 - 14, px1 = x0 + rw + 14;
+    SHELVES.push({x0: px0, x1: px1, y: st.b, label: ri === 0 ? p : null, cab: connect && ri === 0 ? s : 0});
+    bbAdd(x0 - 14, st.b - rh - LIFT - 14, px1, st.b + PL);
+  });
+}
+function computeTargets(){
+  T = new Map(); SHELVES = []; BB = null;
+  const put = (n, x, y, f, op) => T.set(n.id, {x, y, f, op});
+  put(root, 0, 0, 1, 1);
+  root.c.forEach(c => put(c, c.px, c.py, 1, 1));
+  const chain = pathOf(open), ch = chain[1];
+  if (ch) {
+    const st = {b: null}, base0 = ch.py + ch.lw.h / 2 + 7;
+    for (let i = 1; i < chain.length; i++) {
+      const p = chain[i]; if (!p.c.length) break;
+      const sel = chain[i + 1] || (focus.parent === p ? focus : null);
+      placeShelf(p, ch.side, st, base0, sel, i === 1, put);
+    }
+  }
+}
+function drawShelves(){
+  gShelf.textContent = '';
+  if (!SHELVES.length) return;
+  const g = se('g', {class: 'shelfg'}, gShelf);
+  SHELVES.forEach(S => {
+    let a = S.x0, b = S.x1;
+    if (S.cab > 0) a = CAB_HW + 6; else if (S.cab < 0) b = -(CAB_HW + 6);
+    se('rect', {x: a, y: S.y, width: b - a, height: PL, rx: 2.5, fill: '#8a6a3a', stroke: '#4a2e18', 'stroke-width': 1.2}, g);
+    se('rect', {x: a, y: S.y, width: b - a, height: 3, rx: 1.5, fill: '#b8975a'}, g);
+    if (S.label) {
+      const t = se('text', {x: S.x0 + 6, y: S.y + PL - 4.5, 'font-size': 10.5, 'font-style': 'italic', fill: '#f6e3b0', 'font-family': FONT}, g);
+      let s = (S.label.num ? S.label.num + ' ' : '') + S.label.t;
+      const maxw = (S.x1 - S.x0) - 12;
+      while (s.length > 4 && textW(s, 10.5, false) > maxw) s = s.slice(0, -2);
+      t.textContent = s;
+    }
+  });
+}
+
+/* ----- Elemente ----- */
+const SP = 11; /* Buchrücken-Breite (liegende Kapitelbücher) */
+function tinyBook(parent, n){
+  const h = hash(n.id), g = se('g', {transform: 'rotate(' + ((h % 7) - 3) + ')'}, parent);
+  const ht = 9.5 + (h >> 3) % 4, w = 5.2 + (h >> 5) % 2;
+  const r = se('rect', {x: -w / 2, y: -ht / 2, width: w, height: ht, rx: .9, stroke: '#f3e2b6', 'stroke-width': .6}, g);
+  return {g, r};
+}
+function createEl(n){
+  const col = n.col;
+  const edge = se('path', {fill: 'none', display: 'none'}, gEdge);
+  const g = se('g', {class: 'nd', 'data-id': n.id}, gNode);
+  const ttl = se('title', {}, g); ttl.textContent = n.num ? n.num + ' ' + n.t : n.t;
+  const hit = se('circle', {r: 12, fill: 'transparent'}, g);
+  const tb = tinyBook(g, n); tb.r.setAttribute('fill', col);
+  const pg = se('g', {}, g);
+  const o = {n, g, edge, hit, dot: tb.g, dotr: tb.r, pg, ttl};
+  if (n.depth === 0) {
+    o.rect = se('circle', {r: 46, fill: col, stroke: '#d9b45f', 'stroke-width': 4, class: 'pill'}, pg);
+    se('circle', {r: 38, fill: 'none', stroke: 'rgba(232,201,122,.8)', 'stroke-width': 1.2, 'stroke-dasharray': '2 3'}, pg);
+    o.txt = se('text', {'text-anchor': 'middle', 'dominant-baseline': 'central', fill: '#f6e3b0', 'font-weight': 700, 'font-size': 21, 'letter-spacing': '.04em'}, pg);
+    o.txt.textContent = 'Pflege';
+  } else if (n.depth === 1) {
+    const bk = se('g', {class: 'bk'}, pg);
+    o.pages = se('rect', {fill: '#f1e4c0', stroke: '#a98a55', 'stroke-width': .8, rx: 2}, bk);
+    o.rect = se('rect', {class: 'pill', rx: 3}, bk);
+    o.spine = se('rect', {rx: 3}, bk);
+    o.sl = se('path', {fill: 'none', 'stroke-width': 1}, bk);
+    o.inner = se('rect', {fill: 'none', stroke: 'rgba(232,201,122,.8)', 'stroke-width': .9, rx: 2}, bk);
+    o.txt = se('text', {'text-anchor': 'middle'}, pg);
+    o.bd = se('path', {d: 'M-4.5,0 L4.5,0 L4.5,14 L0,10.4 L-4.5,14 Z', fill: '#b8312f', stroke: '#fbf0d6', 'stroke-width': 1}, pg);
+    o.bn = se('g', {}, pg);
+    se('circle', {r: 7.5, fill: '#e8c14a', stroke: '#fbf0d6', 'stroke-width': 1.4}, o.bn);
+    o.bnt = se('text', {'text-anchor': 'middle', 'dominant-baseline': 'central', 'font-size': 8.5, 'font-weight': 700, fill: '#5a4500'}, o.bn);
+    layoutPill(o);
+  } else {
+    /* stehendes Buch, Schrift auf dem Rücken (von oben nach unten) */
+    const bk = se('g', {class: 'bk'}, pg);
+    o.rect = se('rect', {class: 'pill', rx: 2.5}, bk);
+    o.spine = se('rect', {rx: 2}, bk);
+    o.sl = se('path', {fill: 'none', 'stroke-width': 1.2}, bk);
+    o.inner = se('rect', {display: 'none'}, bk);
+    o.txt = se('text', {}, pg);
+    o.bd = se('path', {d: 'M-3.5,0 L3.5,0 L3.5,-13 L0,-9.5 L-3.5,-13 Z', fill: '#b8312f', stroke: '#fbf0d6', 'stroke-width': 1}, pg);
+    o.bn = se('g', {}, pg);
+    se('circle', {r: 7.5, fill: '#e8c14a', stroke: '#fbf0d6', 'stroke-width': 1.4}, o.bn);
+    o.bnt = se('text', {'text-anchor': 'middle', 'dominant-baseline': 'central', 'font-size': 8.5, 'font-weight': 700, fill: '#5a4500'}, o.bn);
+    layoutPill(o);
+  }
+  E.set(n.id, o);
+  return o;
+}
+function layoutPill(o){
+  const n = o.n; measure(n);
+  const S = (el, a) => { for (const k in a) el.setAttribute(k, a[k]); };
+  if (n.depth >= 2) {
+    const L = n.sp, x0 = -L.w / 2, y0 = -L.h / 2, m = L.lines.length;
+    S(o.rect, {x: x0, y: y0, width: L.w, height: L.h});
+    S(o.spine, {x: x0, y: y0, width: 5, height: L.h});
+    S(o.sl, {d: 'M' + x0 + ',' + (y0 + 7) + ' H' + (x0 + L.w) + ' M' + x0 + ',' + (y0 + 10.5) + ' H' + (x0 + L.w) + ' M' + x0 + ',' + (y0 + L.h - 10.5) + ' H' + (x0 + L.w) + ' M' + x0 + ',' + (y0 + L.h - 7) + ' H' + (x0 + L.w)});
+    o.txt.textContent = ''; o.txt.setAttribute('transform', 'rotate(90)');
+    L.lines.forEach((ln, i) => { const t = se('tspan', {x: y0 + 18, y: -((i - (m - 1) / 2) * (L.fs + 3)) * -1 - 2.5 + L.fs * 0.35}, o.txt); t.textContent = ln; });
+    o.txt.setAttribute('font-size', L.fs); o.txt.setAttribute('font-family', FONT);
+    o.bd.setAttribute('transform', 'translate(' + (x0 + L.w - 13) + ',' + (y0 + 1) + ')');
+    o.bn.setAttribute('transform', 'translate(' + (x0 + L.w / 2 + 2.5) + ',' + (y0 + L.h - 19) + ')');
+    o.ttl.textContent = n.num + ' ' + n.t;
+    return;
+  }
+  const L = n.lw, x0 = -L.w / 2, y0 = -L.h / 2;
+  S(o.pages, {x: x0 + 3, y: y0 + 3, width: L.w, height: L.h});
+  S(o.rect, {x: x0, y: y0, width: L.w, height: L.h});
+  S(o.spine, {x: x0, y: y0, width: SP, height: L.h});
+  S(o.sl, {d: 'M' + (x0 + SP) + ',' + (y0 + 1) + ' V' + (y0 + L.h - 1) + ' M' + x0 + ',' + (y0 + 5) + ' H' + (x0 + SP) + ' M' + x0 + ',' + (y0 + L.h - 5) + ' H' + (x0 + SP)});
+  S(o.inner, {x: x0 + SP + 4, y: y0 + 4, width: L.w - SP - 8, height: L.h - 8});
+  o.txt.textContent = '';
+  const fs = L.fs, ty = -(L.lines.length - 1) * (fs + 3) / 2, cx = SP / 2;
+  L.lines.forEach((ln, i) => { const t = se('tspan', {x: cx, y: ty + i * (fs + 3) + fs * 0.35}, o.txt); t.textContent = ln; });
+  o.txt.setAttribute('font-size', fs); o.txt.setAttribute('font-weight', 700);
+  o.bd.setAttribute('transform', 'translate(' + (L.w / 2 - 16) + ',' + (y0 - 6) + ')');
+  o.bn.setAttribute('transform', 'translate(' + (x0 + 3) + ',' + (y0 + 2) + ')');
+  o.ttl.textContent = n.num + ' ' + n.t;
+}
+function styleEl(o){
+  const n = o.n;
+  if (n.depth === 0) { o.g.classList.toggle('sel', focus === n); return; }
+  o.rect.setAttribute('fill', n.col);
+  o.rect.setAttribute('stroke', shade(n.col, -.45));
+  o.spine.setAttribute('fill', shade(n.col, -.3));
+  o.sl.setAttribute('stroke', '#e8c97a');
+  o.inner.style.display = n.depth === 1 ? '' : 'none';
+  o.txt.setAttribute('fill', '#fbf0d6');
+  o.g.classList.toggle('sel', focus === n);
+  o.bd.style.display = hasContent(n) ? '' : 'none';
+  const nn = n.nt.length; o.bn.style.display = nn ? '' : 'none';
+  if (nn) o.bnt.textContent = nn;
+  o.dotr.setAttribute('fill', hasContent(n) ? '#b8312f' : n.col);
+}
+
+/* ----- Animation ----- */
+let raf = 0, lastT = 0;
+function kick(){ if (!raf) { lastT = performance.now(); raf = requestAnimationFrame(frame); } }
+function frame(now){
+  raf = 0;
+  const dt = Math.min((now - lastT) / 1000, .05); lastT = now;
+  const a = 1 - Math.exp(-dt * 9);
+  let busy = false;
+  E.forEach((o, id) => {
+    const t = T.get(id), n = o.n;
+    let v = V.get(id);
+    if (!v) { const pv = n.parent && V.get(n.parent.id); v = {x: pv ? pv.x : n.px, y: pv ? pv.y : n.py, f: 0, op: 0}; V.set(id, v); }
+    const tg = t || {x: v.x, y: v.y, f: 0, op: 0};
+    const dx = tg.x - v.x, dy = tg.y - v.y, df = tg.f - v.f, dop = tg.op - v.op;
+    if (Math.abs(dx) + Math.abs(dy) + Math.abs(df) + Math.abs(dop) > .004) {
+      v.x += dx * a; v.y += dy * a; v.f += df * a; v.op += dop * a; busy = true;
+    } else { v.x = tg.x; v.y = tg.y; v.f = tg.f; v.op = tg.op; }
+    if (!t && v.op < .02) { o.g.remove(); o.edge.remove(); E.delete(id); V.delete(id); return; }
+    paintEl(o, v);
+  });
+  /* Kamera */
+  const ck = 1 - Math.exp(-dt * 7);
+  if (Math.abs(camT.x - cam.x) + Math.abs(camT.y - cam.y) + Math.abs(camT.k - cam.k) * 300 > .3) {
+    cam.x += (camT.x - cam.x) * ck; cam.y += (camT.y - cam.y) * ck; cam.k += (camT.k - cam.k) * ck; busy = true;
+  } else { cam.x = camT.x; cam.y = camT.y; cam.k = camT.k; }
+  applyCam();
+  if (busy) kick();
+}
+function paintEl(o, v){
+  const n = o.n, f = Math.max(0, Math.min(1, v.f));
+  o.g.setAttribute('transform', 'translate(' + v.x.toFixed(1) + ',' + v.y.toFixed(1) + ')');
+  o.g.setAttribute('opacity', Math.max(0, Math.min(1, v.op)).toFixed(2));
+  o.dot.setAttribute('opacity', (1 - f).toFixed(2));
+  o.hit.style.pointerEvents = f < .5 ? 'all' : 'none';
+  if (f < .03) o.pg.style.display = 'none';
+  else { o.pg.style.display = ''; const s = .3 + .7 * f; o.pg.setAttribute('transform', 'scale(' + s.toFixed(3) + ')'); o.pg.setAttribute('opacity', f.toFixed(2)); }
+}
+function sync(){
+  computeTargets(); drawShelves();
+  T.forEach((t, id) => { const n = index.get(id); if (n && !E.has(id)) createEl(n); });
+  E.forEach(o => styleEl(o));
+  /* Reihenfolge: ausgewählte Knoten nach oben */
+  const top = E.get(focus.id); if (top) gNode.appendChild(top.g);
+  kick();
+}
+
+/* ----- Kamera ----- */
+function viewRect(){
+  const W = svg.clientWidth, H = svg.clientHeight, p = $('panel');
+  let aw = W, ah = H;
+  if (!p.classList.contains('hide')) { if (W > 820) aw = W - 380; else ah = H - p.offsetHeight; }
+  return {W, H, cx: aw / 2, cy: ah / 2, aw, ah};
+}
+function applyCam(){
+  const r = viewRect();
+  gW.setAttribute('transform', 'translate(' + (r.cx - cam.x * cam.k).toFixed(2) + ',' + (r.cy - cam.y * cam.k).toFixed(2) + ') scale(' + cam.k.toFixed(4) + ')');
+}
+function fit(jump){
+  let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+  const add = (x, y, w, h) => { x0 = Math.min(x0, x - w / 2); x1 = Math.max(x1, x + w / 2); y0 = Math.min(y0, y - h / 2); y1 = Math.max(y1, y + h / 2); };
+  const r = viewRect(), wide = r.aw > 700;
+  if (open === root || !BB) {
+    root.c.forEach(c => add(c.px, c.py, c.lw.w, c.lw.h));
+    add(0, -20, 100, 100);
+  } else {
+    x0 = BB.x0; x1 = BB.x1; y0 = BB.y0; y1 = BB.y1;
+    const ch = pathOf(open)[1];
+    if (wide && ch) add(ch.px, ch.py, ch.lw.w, ch.lw.h);
+  }
+  const m = 36;
+  let k = Math.min((r.aw - m * 2) / Math.max(x1 - x0, 1), (r.ah - m * 2) / Math.max(y1 - y0, 1));
+  const minK = r.W < 820 ? .36 : .25;
+  k = Math.max(minK, Math.min(1.15, k));
+  camT = {x: (x0 + x1) / 2, y: (y0 + y1) / 2, k};
+  if (open === root && r.W < 820) camT.y = y0 + (r.ah / 2 - m) / k;
+  userCam = false;
+  if (jump) { cam = Object.assign({}, camT); applyCam(); }
+  kick();
+}
+
+/* ----- Statisch: Bücherregal ----- */
+function drawStatic(){
+  gStatic.textContent = '';
+  const k = root.c.length, nl = Math.ceil(k / 2);
+  const top = shelfY(0) - SHELF_DY + 6, bot = shelfY(Math.max(nl - 1, 0)) + 18, hw = CAB_HW;
+  /* Rückwand */
+  se('rect', {x: -hw, y: top, width: 2 * hw, height: bot - top, fill: '#5b3d22', opacity: .55}, gStatic);
+  /* Bücherreihen hinter den Kapiteln */
+  for (let j = 0; j < nl; j++) {
+    const yp = shelfY(j);
+    [-1, 1].forEach(s => {
+      let x = 8, i = 0;
+      while (x < hw - 14) {
+        const h = hash('b' + j + s + i), w = 7 + h % 7, ht = 40 + (h >> 4) % 36, col = COL[(h >> 9) % COL.length];
+        const bx = s < 0 ? -x - w : x;
+        const r = se('rect', {x: bx, y: yp - ht, width: w - 1, height: ht, rx: 1.2, fill: col, opacity: .62}, gStatic);
+        se('line', {x1: bx + 1, x2: bx + w - 2, y1: yp - ht + 5, y2: yp - ht + 5, stroke: '#e8c97a', 'stroke-width': .8, opacity: .55}, gStatic);
+        se('line', {x1: bx + 1, x2: bx + w - 2, y1: yp - 9, y2: yp - 9, stroke: '#e8c97a', 'stroke-width': .8, opacity: .45}, gStatic);
+        x += w; i++;
+      }
+    });
+    se('rect', {x: -hw, y: yp, width: 2 * hw, height: 12, fill: '#8a6a3a', stroke: '#4a2e18', 'stroke-width': 1.2}, gStatic);
+    se('rect', {x: -hw, y: yp, width: 2 * hw, height: 2.5, fill: '#b8975a'}, gStatic);
+  }
+  /* Kleine Bücher neben den Kapiteln = Unterpunkte */
+  root.c.forEach(ch => {
+    const m = ch.c.length; if (!m || !ch.lw) return;
+    const s = ch.side, avail = CAB_HW - 10 - (Math.abs(ch.px) + ch.lw.w / 2) - 8;
+    const step = Math.max(3.4, Math.min(6.4, avail / m)), cnt = Math.min(m, Math.max(1, Math.floor(avail / 3.4)));
+    const yb = ch.py + ch.lw.h / 2 + 7;
+    for (let i = 0; i < cnt; i++) {
+      const h = hash(ch.id + 'k' + i), bh = 17 + h % 9, bw = Math.max(2.6, step - 1.2);
+      const bx = ch.px + s * (ch.lw.w / 2 + 10 + i * step) - (s < 0 ? bw : 0);
+      se('rect', {x: bx, y: yb - bh, width: bw, height: bh, rx: .8, fill: ch.col, stroke: '#f3e2b6', 'stroke-width': .6}, gStatic);
+      se('line', {x1: bx, x2: bx + bw, y1: yb - bh + 3, y2: yb - bh + 3, stroke: '#e8c97a', 'stroke-width': .7}, gStatic);
+    }
+  });
+  /* Rahmen: Seiten, Mittelbrett, Sockel, Krone */
+  const wood = {fill: '#7a5230', stroke: '#3f2512', 'stroke-width': 1.5};
+  se('rect', Object.assign({x: -hw - 16, y: top - 22, width: 16, height: bot - top + 22 + 20, rx: 3}, wood), gStatic);
+  se('rect', Object.assign({x: hw, y: top - 22, width: 16, height: bot - top + 22 + 20, rx: 3}, wood), gStatic);
+  se('rect', Object.assign({x: -5, y: top, width: 10, height: bot - top}, wood), gStatic);
+  se('rect', Object.assign({x: -hw - 26, y: bot, width: 2 * hw + 52, height: 20, rx: 4}, wood), gStatic);
+  se('rect', Object.assign({x: -hw - 26, y: top - 40, width: 2 * hw + 52, height: 20, rx: 4}, wood), gStatic);
+  se('rect', {x: -hw - 26, y: top - 40, width: 2 * hw + 52, height: 3, fill: '#b8975a', rx: 1}, gStatic);
+  se('rect', {x: -hw - 16, y: top - 22, width: 2 * hw + 32, height: 4, fill: 'rgba(0,0,0,.25)'}, gStatic);
+}
+
+/* ----- Eingaben: Ziehen, Zoomen, Tippen ----- */
+const pts = new Map(); let down = null, pinch0 = null;
+function s2w(px, py){ const r = viewRect(), b = svg.getBoundingClientRect(); return {x: cam.x + (px - b.left - r.cx) / cam.k, y: cam.y + (py - b.top - r.cy) / cam.k}; }
+function zoomAt(px, py, k2){
+  const r = viewRect(), b = svg.getBoundingClientRect(), w = s2w(px, py);
+  k2 = Math.max(.15, Math.min(2.2, k2));
+  cam.k = k2; cam.x = w.x - (px - b.left - r.cx) / k2; cam.y = w.y - (py - b.top - r.cy) / k2;
+  camT = Object.assign({}, cam); userCam = true; applyCam();
+}
+svg.addEventListener('pointerdown', e => {
+  pts.set(e.pointerId, {x: e.clientX, y: e.clientY});
+  if (pts.size === 1) down = {x: e.clientX, y: e.clientY, t: e.target, moved: false};
+  else { down = null; const a = [...pts.values()]; pinch0 = {d: Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y), k: cam.k}; }
+  try { svg.setPointerCapture(e.pointerId); } catch (_) {}
+});
+svg.addEventListener('pointermove', e => {
+  const p = pts.get(e.pointerId); if (!p) return;
+  const ox = p.x, oy = p.y; p.x = e.clientX; p.y = e.clientY;
+  if (pts.size === 1 && down) {
+    if (!down.moved && Math.hypot(e.clientX - down.x, e.clientY - down.y) > 6) { down.moved = true; svg.classList.add('drag'); }
+    if (down.moved) { cam.x -= (e.clientX - ox) / cam.k; cam.y -= (e.clientY - oy) / cam.k; camT = Object.assign({}, cam); userCam = true; applyCam(); }
+  } else if (pts.size === 2 && pinch0) {
+    const a = [...pts.values()], d = Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y);
+    zoomAt((a[0].x + a[1].x) / 2, (a[0].y + a[1].y) / 2, pinch0.k * d / pinch0.d);
+  }
+});
+function endPtr(e){
+  const had = pts.has(e.pointerId); pts.delete(e.pointerId);
+  if (pts.size < 2) pinch0 = null;
+  svg.classList.remove('drag');
+  if (had && down && !down.moved && e.type === 'pointerup') {
+    const el = down.t && down.t.closest ? down.t.closest('.nd') : null;
+    if (el) onNodeClick(el.getAttribute('data-id'));
+  }
+  if (pts.size === 0) down = null;
+}
+svg.addEventListener('pointerup', endPtr); svg.addEventListener('pointercancel', endPtr);
+svg.addEventListener('wheel', e => { e.preventDefault(); zoomAt(e.clientX, e.clientY, cam.k * Math.exp(-e.deltaY * (e.ctrlKey ? .01 : .0015))); }, {passive: false});
+
+function onNodeClick(id){
+  const n = index.get(id); if (!n) return;
+  if (n === focus && n !== root) setFocus(n.parent);
+  else setFocus(n);
+}
+function setFocus(n, jump){
+  focus = n; open = (n.c.length || n === root) ? n : n.parent;
+  pathSet = new Set(pathOf(open));
+  sync(); fit(jump);
+  renderPanel(); renderCrumbs();
+  try { history.replaceState(null, '', n === root ? location.pathname + location.search : '#' + n.id); } catch (_) {}
+  $('panel').classList.remove('hide'); $('toggle').textContent = '▾';
+}
+
+/* ===== Seitenleiste, Notizen, Suche, Start ===== */
+let editing = false, noteAt = null, readerOpen = false, readerNode = null;
+function readList(){ const o = []; (function w(n){ if (hasContent(n) || n === focus) o.push(n); n.c.forEach(w); })(root); return o; }
+function renderReader(){
+  const R = $('reader'), n = focus;
+  if (!readerOpen) { R.classList.remove('on'); R.innerHTML = ''; document.body.classList.remove('rd'); readerNode = null; return; }
+  const keep = readerNode === n && R.querySelector('.rscroll') ? R.querySelector('.rscroll').scrollTop : 0;
+  const L = readList(), i = L.indexOf(n), pv = i > 0 ? L[i - 1] : null, nx = i >= 0 && i < L.length - 1 ? L[i + 1] : null;
+  let h = '<div class="rbar"><button class="btn sm" data-act="rprev"' + (pv ? '' : ' disabled') + ' title="Vorheriger Eintrag">‹</button>' +
+    '<div class="rcr">' + esc(pathOf(n).slice(1, -1).map(p => p.t).join(' › ') || 'Start') + '</div>' +
+    '<button class="btn sm" data-act="rnext"' + (nx ? '' : ' disabled') + ' title="Nächster Eintrag">›</button>' +
+    '<button class="btn sm" data-act="redit">✎ Bearbeiten</button><button class="btn sm pri" data-act="rclose">✕ Zuklappen</button></div>';
+  h += '<div class="rscroll"><article class="rbook"><div class="rnum" style="color:' + n.col + '">' + (n === root ? 'START' : esc(n.num)) + '</div><h1>' + esc(n.t) + '</h1><div class="orn">❦</div>';
+  const bl = blocks(n.x);
+  if (!bl.length) h += '<div class="empty">Noch kein Inhalt.</div>';
+  bl.forEach((b, k) => {
+    h += '<div class="rrow"><div class="blk' + (k === 0 && !/^(- |##|\*\*)/.test(b) ? ' dc' : '') + '">' + renderBlock(b) + '<button class="addn" title="Randnotiz an dieser Stelle" data-act="addnote" data-a="' + k + '">＋</button></div><div class="rmar">';
+    n.nt.filter(t => t.a === k).forEach(t => h += noteHTML(t));
+    if (noteAt === k) h += noteEditor(k);
+    h += '</div></div>';
+  });
+  const gen = n.nt.filter(t => t.a < 0 || t.a >= bl.length);
+  if (gen.length || noteAt === -1) { h += '<h5>Notizen</h5>'; gen.forEach(t => h += noteHTML(t)); if (noteAt === -1) h += noteEditor(-1); }
+  else h += '<div class="row"><button class="btn sm" data-act="addnote" data-a="-1">＋ Allgemeine Notiz</button></div>';
+  if (n.c.length) h += '<h5>Unterpunkte</h5><div class="chips">' + n.c.map(c => '<span class="chip" data-go="' + c.id + '">' + (hasContent(c) ? '<i></i>' : '') + esc(c.num + ' ' + c.t) + '</span>').join('') + '</div>';
+  h += '<div class="rnav">' + (pv ? '<span class="chip" data-go="' + pv.id + '">‹ ' + esc((pv.num ? pv.num + ' ' : '') + pv.t) + '</span>' : '<span></span>') + (nx ? '<span class="chip" data-go="' + nx.id + '">' + esc(nx.num + ' ' + nx.t) + ' ›</span>' : '') + '</div></article></div>';
+  R.innerHTML = h; R.classList.add('on'); document.body.classList.add('rd');
+  R.querySelector('.rscroll').scrollTop = keep; readerNode = n;
+  if (noteAt !== null) { const t = $('ned'); if (t) t.focus(); }
+}
+function blocks(t){ return t && t.trim() ? t.replace(/^(##.*)$/gm, '\n\n$1\n\n').split(/\n{2,}/).map(s => s.replace(/^\s+|\s+$/g, '')).filter(Boolean) : []; }
+function inline(s){ return esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>'); }
+function renderBlock(b){
+  const L = b.split('\n'); let o = '', i = 0;
+  while (i < L.length) {
+    if (/^##\s/.test(L[i])) { o += '<h4>' + inline(L[i].replace(/^##\s*/, '')) + '</h4>'; i++; }
+    else if (/^- /.test(L[i])) { let u = ''; while (i < L.length && /^- /.test(L[i])) { u += '<li>' + inline(L[i].slice(2)) + '</li>'; i++; } o += '<ul>' + u + '</ul>'; }
+    else { let p = []; while (i < L.length && !/^- /.test(L[i]) && !/^##\s/.test(L[i])) { p.push(inline(L[i])); i++; } o += '<p>' + p.join('<br>') + '</p>'; }
+  }
+  return o;
+}
+function noteHTML(nt){
+  return '<div class="note" data-nid="' + nt.id + '"><div>' + esc(nt.t).replace(/\n/g, '<br>') + '</div><div class="acts"><button class="ok" data-act="adopt">↳ In den Text übernehmen</button><button data-act="delnote">Löschen</button></div></div>';
+}
+function noteEditor(a){
+  return '<div class="note" style="background:#fffbe0"><textarea id="ned" placeholder="Randnotiz zu dieser Stelle …" style="min-height:56px"></textarea><div class="acts"><button class="ok" data-act="savenote" data-a="' + a + '">Notiz speichern</button><button data-act="cancelnote">Abbrechen</button></div></div>';
+}
+function renderPanel(){
+  const n = focus, ph = $('phead'), pb = $('pbody');
+  ph.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center"><div class="num" style="color:' + n.col + '">' + (n === root ? 'START · BÜCHERREGAL' : esc(n.num)) + '</div><button class="btn sm" data-act="closep">✕</button></div>' +
+    (editing ? '<input class="tin" id="tin" value="' + esc(n.t) + '">' : '<h2>' + esc(n.t) + '</h2>');
+  let h = '';
+  if (editing) {
+    h += '<h5>Text</h5><textarea class="big" id="ted" placeholder="Hier schreiben …">' + esc(n.x || '') + '</textarea>' +
+      '<div class="empty" style="font-style:normal;font-size:12px">**fett** · „- “ am Zeilenanfang = Aufzählung · „## “ = Überschrift · Leerzeile = neuer Absatz</div>' +
+      '<div class="row"><button class="btn pri" data-act="saveedit">Speichern</button><button class="btn" data-act="canceledit">Abbrechen</button></div>';
+  } else {
+    h += '<div class="row"><button class="btn pri" data-act="edit">✎ Bearbeiten</button><button class="btn" data-act="addchild">＋ Unterpunkt</button>' + (n !== root ? '<button class="btn dng" data-act="del">Löschen</button>' : '') + '</div>';
+    const bl = readerOpen ? [] : blocks(n.x);
+    if (readerOpen) h += '<div class="empty">Der Text ist gerade aufgeschlagen.</div>';
+    else if (!bl.length) h += '<div class="empty">Noch kein Inhalt. Tippe auf „Bearbeiten“, um die erste Info einzutragen.</div>';
+    else h += '<div class="row"><button class="btn" data-act="ropen">📖 Ganz aufschlagen</button></div>';
+    bl.forEach((b, i) => {
+      h += '<div class="blk' + (i === 0 && !/^(- |##|\*\*)/.test(b) ? ' dc' : '') + '">' + renderBlock(b) + '<button class="addn" title="Randnotiz an dieser Stelle" data-act="addnote" data-a="' + i + '">＋</button></div>';
+      n.nt.filter(t => t.a === i).forEach(t => h += noteHTML(t));
+      if (noteAt === i) h += noteEditor(i);
+    });
+    const gen = readerOpen ? [] : n.nt.filter(t => t.a < 0 || t.a >= bl.length);
+    if (readerOpen) {}
+    else if (gen.length || noteAt === -1) { h += '<h5>Notizen</h5>'; gen.forEach(t => h += noteHTML(t)); if (noteAt === -1) h += noteEditor(-1); else h += '<div class="row"><button class="btn sm" data-act="addnote" data-a="-1">＋ Allgemeine Notiz</button></div>'; }
+    else h += '<div class="row"><button class="btn sm" data-act="addnote" data-a="-1">＋ Allgemeine Notiz</button></div>';
+    if (n.c.length) {
+      h += '<h5>Unterpunkte (' + n.c.length + ')</h5><div class="chips">' + n.c.map(c => '<span class="chip" data-go="' + c.id + '">' + (hasContent(c) ? '<i></i>' : '') + esc(c.num + ' ' + c.t) + '</span>').join('') + '</div>';
+    }
+    if (n.parent && n.parent.c.length > 1) {
+      h += '<h5>Auf gleicher Ebene</h5><div class="chips">' + n.parent.c.filter(c => c !== n).map(c => '<span class="chip" data-go="' + c.id + '">' + (hasContent(c) ? '<i></i>' : '') + esc(c.num + ' ' + c.t) + '</span>').join('') + '</div>';
+    }
+  }
+  pb.innerHTML = h;
+  if (editing) { const t = $('tin'); if (t && n === root) t.disabled = true; }
+  if (noteAt !== null && !readerOpen) { const t = $('ned'); if (t) t.focus(); }
+  renderReader();
+}
+function renderCrumbs(){
+  const c = $('crumbs'); c.innerHTML = '';
+  pathOf(focus).forEach((n, i, a) => {
+    if (i) c.appendChild(document.createTextNode('›'));
+    const e = document.createElement(n === focus ? 'b' : 'a');
+    e.textContent = n === root ? 'Pflege' : n.num + ' ' + n.t;
+    if (n !== focus) e.onclick = () => setFocus(n);
+    c.appendChild(e);
+  });
+}
+function refreshAll(){
+  reindex(); layout();
+  index.forEach(n => measure(n));
+  E.forEach((o, id) => { if (!index.has(id)) { o.g.remove(); o.edge.remove(); E.delete(id); V.delete(id); } });
+  E.forEach(o => { if (o.n.depth > 0) layoutPill(o); });
+  drawStatic(); save();
+}
+function ask(title, val, cb, okLabel){
+  const d = $('dlg');
+  if (!d.showModal) { const v = prompt(title, val); if (v != null) cb(v); return; }
+  d.innerHTML = '<h3>' + esc(title) + '</h3>' + (val === null ? '' : '<input id="dlgin" style="width:100%;font:inherit;padding:8px;border:1px solid var(--line);border-radius:8px" value="' + esc(val) + '">') + '<div class="row" style="margin-top:12px"><button class="btn pri" id="dlgok">' + (okLabel || 'OK') + '</button><button class="btn" id="dlgcancel">Abbrechen</button></div>';
+  d.showModal();
+  const inp = $('dlgin'); if (inp) { inp.focus(); inp.select(); }
+  const done = ok => { d.close(); if (ok) cb(inp ? inp.value.trim() : true); };
+  $('dlgok').onclick = () => done(true); $('dlgcancel').onclick = () => done(false);
+  if (inp) inp.onkeydown = e => { if (e.key === 'Enter') done(true); };
+}
+function act(a, el){
+  const n = focus;
+  if (a === 'closep') { $('panel').classList.add('hide'); document.body.classList.add('phide'); $('toggle').textContent = '☰ Details'; if (!userCam) fit(); }
+  else if (a === 'ropen') { readerOpen = true; renderPanel(); }
+  else if (a === 'rclose') { readerOpen = false; noteAt = null; renderPanel(); }
+  else if (a === 'redit') { readerOpen = false; editing = true; renderPanel(); }
+  else if (a === 'rprev' || a === 'rnext') { const L = readList(), i = L.indexOf(n), t = L[i + (a === 'rnext' ? 1 : -1)]; if (t) setFocus(t); }
+  else if (a === 'edit') { editing = true; renderPanel(); }
+  else if (a === 'canceledit') { editing = false; renderPanel(); }
+  else if (a === 'saveedit') {
+    n.x = $('ted').value.replace(/\s+$/, '');
+    const t = $('tin').value.trim(); let rn = false;
+    if (n !== root && t && t !== n.t) { n.t = t; rn = true; }
+    editing = false; if (rn) refreshAll(); else save();
+    E.forEach(styleEl); renderPanel(); renderCrumbs(); sync();
+  }
+  else if (a === 'addnote') { noteAt = +el.getAttribute('data-a'); renderPanel(); }
+  else if (a === 'cancelnote') { noteAt = null; renderPanel(); }
+  else if (a === 'savenote') {
+    const v = $('ned').value.trim(); if (v) n.nt.push({id: newId(), t: v, a: +el.getAttribute('data-a')});
+    noteAt = null; save(); renderPanel(); E.forEach(styleEl);
+  }
+  else if (a === 'delnote') { const id = el.closest('.note').getAttribute('data-nid'); n.nt = n.nt.filter(t => t.id !== id); save(); renderPanel(); E.forEach(styleEl); }
+  else if (a === 'adopt') {
+    const id = el.closest('.note').getAttribute('data-nid'), nt = n.nt.find(t => t.id === id); if (!nt) return;
+    const bl = blocks(n.x), at = nt.a, txt = nt.t.trim();
+    if (at >= 0 && at < bl.length) {
+      if (/^- /.test(bl[at])) bl[at] += '\n- ' + txt;
+      else { bl.splice(at + 1, 0, txt); n.nt.forEach(o => { if (o.a > at) o.a++; }); }
+    } else bl.push(txt);
+    n.x = bl.join('\n\n'); n.nt = n.nt.filter(t => t.id !== id);
+    save(); renderPanel(); E.forEach(styleEl);
+  }
+  else if (a === 'addchild') {
+    ask('Neuer Unterpunkt unter „' + n.t + '“', '', v => {
+      if (!v) return;
+      const c = {id: newId(), t: v, x: '', nt: [], c: []}; n.c.push(c);
+      refreshAll(); setFocus(c); editing = true; renderPanel();
+    }, 'Anlegen');
+  }
+  else if (a === 'del') {
+    ask('„' + n.t + '“ mit allen Unterpunkten löschen?', null, () => {
+      const p = n.parent; p.c = p.c.filter(c => c !== n); refreshAll(); setFocus(p);
+    }, 'Löschen');
+  }
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-act]'); if (b) { act(b.getAttribute('data-act'), b); return; }
+  const bk = e.target.closest('#pbody .blk'); if (bk && !editing && !e.target.closest('button,textarea,a')) { readerOpen = true; renderPanel(); return; }
+  const g = e.target.closest('[data-go]'); if (g) { editing = false; noteAt = null; setFocus(index.get(g.getAttribute('data-go'))); }
+});
+$('toggle').onclick = () => { $('panel').classList.remove('hide'); document.body.classList.remove('phide'); if (!userCam) fit(); };
+{ const sf = setFocus; setFocus = function (n, j) { editing = false; noteAt = null; $('panel').classList.remove('hide'); document.body.classList.remove('phide'); sf(n, j); }; }
+
+/* ----- Suche ----- */
+const q = $('q'), res = $('res');
+q.addEventListener('input', () => {
+  const s = q.value.trim().toLowerCase(); if (s.length < 2) { res.style.display = 'none'; return; }
+  const out = [];
+  index.forEach(n => {
+    if (n === root) return;
+    const tt = (n.num + ' ' + n.t).toLowerCase(), tx = ((n.x || '') + ' ' + n.nt.map(t => t.t).join(' ')).toLowerCase();
+    const sc = tt.includes(s) ? 2 : tx.includes(s) ? 1 : 0;
+    if (sc) out.push({n, sc, tx});
+  });
+  out.sort((a, b) => b.sc - a.sc);
+  res.innerHTML = out.slice(0, 40).map(o => {
+    let sn = ''; if (o.sc === 1) { const i = o.tx.indexOf(s); sn = '…' + esc(o.tx.slice(Math.max(0, i - 30), i + 50)) + '…'; }
+    return '<div data-r="' + o.n.id + '"><b>' + esc(o.n.num + ' ' + o.n.t) + '</b><small>' + esc(pathOf(o.n).slice(1, -1).map(p => p.t).join(' › ')) + (sn ? ' · ' + sn : '') + '</small></div>';
+  }).join('') || '<div>Keine Treffer</div>';
+  res.style.display = 'block';
+});
+res.addEventListener('click', e => { const d = e.target.closest('[data-r]'); if (d) { setFocus(index.get(d.getAttribute('data-r'))); res.style.display = 'none'; q.value = ''; q.blur(); } });
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') { res.style.display = 'none'; q.blur(); if (readerOpen && !$('dlg').open) { readerOpen = false; noteAt = null; renderPanel(); } }
+  else if (readerOpen && !/TEXTAREA|INPUT/.test(document.activeElement.tagName) && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) act(e.key === 'ArrowRight' ? 'rnext' : 'rprev', document.body);
+});
+
+/* ----- Menü, Export, Import ----- */
+async function download(name, text, type){
+  try {
+    if (window.claude && claude.use) {
+      const dl = await claude.use('downloads');
+      if (dl) { try { await dl.save({filename: name, data: text}); } catch (e1) { await dl.save({filename: name, data: new Blob([text], {type})}); } return; }
+    }
+  } catch (e) { return; }
+  try {
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], {type})); a.download = name;
+    document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+  } catch (e) { alert('Download wurde vom Browser blockiert.'); }
+}
+$('menu').onclick = () => {
+  const d = $('dlg');
+  d.innerHTML = '<h3>Lexikon</h3><div style="display:flex;flex-direction:column;gap:8px;min-width:240px">' +
+    '<button class="btn" id="mj">Sichern als Datei (JSON)</button><button class="btn" id="mm">Als Text exportieren (Markdown)</button>' +
+    '<button class="btn" id="mi">Gesicherte Datei laden …</button>' + (syncKind !== 'claude' ? '<button class="btn" id="my">☁ Abgleich einrichten</button>' : '') + (localStorage.getItem(CONFK) ? '<button class="btn" id="mk">Überschriebene Fassung sichern (Datei)</button>' : '') + '<button class="btn dng" id="mr">Auf Ausgangsstand zurücksetzen</button>' +
+    '<div class="empty" style="font-size:12px">' + (saveOk ? 'Änderungen werden automatisch auf diesem Gerät gespeichert' + (syncMsg ? ' · Abgleich mit ' + syncName + ': ' + (syncMsg === 'ok' ? 'aktuell' : syncMsg === 'auth' ? 'Schlüssel fehlt oder falsch' : syncMsg === 'err' ? 'gestört (offline?)' : 'läuft …') + '.' + (wissenMsg ? ' ⚠ Wissen: ' + wissenMsg : '') : window.PWA ? (swReady ? ' · Seite ist offline nutzbar.' : ' · Offline-Speicher wird eingerichtet …') : ' · diese Datei funktioniert auch ohne Netz.') : '⚠ Speichern im Browser nicht möglich – bitte regelmäßig als Datei sichern.') + '</div>' +
+    '<button class="btn" id="mc">Schließen</button></div>';
+  d.showModal();
+  $('mc').onclick = () => d.close();
+  $('mj').onclick = () => download('lernlexikon-pflege.json', JSON.stringify(clean(root), null, 1), 'application/json');
+  $('mm').onclick = () => download('lernlexikon-pflege.md', '# Lernlexikon Pflege\n\n' + toMarkdown(root), 'text/markdown');
+  $('mi').onclick = () => $('file').click();
+  if ($('my')) $('my').onclick = () => syncDialog();
+  if ($('mk')) $('mk').onclick = () => { try { const c = JSON.parse(localStorage.getItem(CONFK)); download('lernlexikon-pflege-ueberschrieben.json', c.json, 'application/json'); } catch (_) {} };
+  $('mr').onclick = () => { d.close(); ask('Alle eigenen Änderungen verwerfen und zum Ausgangsstand zurückkehren?', null, () => { root = fromSeed(SEED); resetAll(); }, 'Zurücksetzen'); };
+};
+$('file').onchange = e => {
+  const f = e.target.files[0]; if (!f) return;
+  const r = new FileReader();
+  r.onload = () => { try { const o = JSON.parse(r.result); if (!o || o.id !== 'root' || !Array.isArray(o.c)) throw 0; root = o; $('dlg').close(); resetAll(); } catch (_) { alert('Diese Datei ist kein gültiges Lexikon.'); } };
+  r.readAsText(f); e.target.value = '';
+};
+function resetAll(){
+  E.forEach(o => { o.g.remove(); o.edge.remove(); }); E.clear(); V.clear();
+  reindex(); layout(); index.forEach(n => measure(n)); drawStatic(); save();
+  focus = root; setFocus(root, true);
+}
+$('legendx').onclick = () => $('legend').style.display = 'none';
+$('zin').onclick = () => { const r = viewRect(); zoomAt(svg.getBoundingClientRect().left + r.cx, svg.getBoundingClientRect().top + r.cy, cam.k * 1.3); };
+$('zout').onclick = () => { const r = viewRect(); zoomAt(svg.getBoundingClientRect().left + r.cx, svg.getBoundingClientRect().top + r.cy, cam.k / 1.3); };
+$('zfit').onclick = () => fit();
+window.addEventListener('hashchange', () => { const h = (location.hash || '').slice(1), n = index.get(h); if (n && n !== focus) setFocus(n); });
+window.addEventListener('resize', () => { if (!userCam) fit(true); else applyCam(); });
+
+/* ----- Offline / PWA ----- */
+let swReady = false;
+function netState(){ const e = $('net'); e.style.display = navigator.onLine ? 'none' : 'inline-block'; e.textContent = '✈ offline – Notizen werden lokal gespeichert'; }
+window.addEventListener('online', netState); window.addEventListener('offline', netState); netState();
+try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (_) {}
+if (window.PWA && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then(() => { swReady = true; }).catch(() => {});
+
+/* ----- Abgleich zwischen Geräten: austauschbare Anbieter ----- */
+/* 1) Claude-Link: claude.use('db')   2) Cloudflare-Worker: /api/state mit Schlüssel   3) keiner */
+let wissenMsg = '', wissenNew = false, syncRef = null, pushT = null, applying = false, syncMsg = '', syncName = '', syncKind = '';
+const KEYK = STORE_KEY + '-key', URLK = STORE_KEY + '-url', CONFK = STORE_KEY + '-conflict';
+function setSync(s){
+  syncMsg = s; const e = $('sync'); if (!e) return;
+  e.style.display = s ? 'inline-block' : 'none';
+  e.textContent = s === 'ok' ? '☁ abgeglichen' : s === 'busy' ? '☁ …' : s === 'auth' ? '☁ Schlüssel nötig' : s === 'err' ? '☁ Abgleich gestört' : '';
+  e.className = (s === 'err' || s === 'auth') ? 'bad' : '';
+}
+const LT = () => +localStorage.getItem(STORE_KEY + '-t') || 0, ST = () => +localStorage.getItem(STORE_KEY + '-s') || 0;
+function readSnap(snap){
+  if (!snap) return null;
+  const ex = typeof snap.exists === 'function' ? snap.exists() : snap.exists;
+  const d = typeof snap.data === 'function' ? snap.data() : (snap.data || snap);
+  return (ex === false || !d || !d.json) ? null : d;
+}
+function syncFail(e){
+  if (e && e.auth) setSync('auth'); else setSync('err');
+}
+async function pushNow(){
+  if (!syncRef || applying) return;
+  if (!navigator.onLine) { setSync('err'); return; }
+  try {
+    setSync('busy'); const t = LT() || Date.now();
+    await syncRef.set({json: JSON.stringify(clean(root)), t});
+    localStorage.setItem(STORE_KEY + '-s', String(t)); setSync('ok');
+  } catch (e) { if (e && e.conflict) await pullNow(); else syncFail(e); }
+}
+async function pullNow(){
+  if (!syncRef || !navigator.onLine) return;
+  try {
+    setSync('busy');
+    const d = readSnap(await syncRef.get()), lt = LT();
+    if (d && d.t > lt) {
+      applying = true;
+      if (lt > ST()) { try { localStorage.setItem(CONFK, JSON.stringify({t: lt, json: JSON.stringify(clean(root))})); } catch (_) {} }
+      root = upgradeSeed(JSON.parse(d.json));
+      localStorage.setItem(STORE_KEY, JSON.stringify(clean(root))); localStorage.setItem(STORE_KEY + '-t', String(d.t)); localStorage.setItem(STORE_KEY + '-s', String(d.t));
+      const f = focus && focus.id; resetAll(); if (f && index.get(f)) setFocus(index.get(f), true);
+      clearTimeout(saveT); saveT = null; applying = false; setSync('ok');
+    } else if (lt > (d ? d.t : 0)) await pushNow();
+    else setSync('ok');
+  } catch (e) { applying = false; syncFail(e); }
+}
+window.onLocalSaved = () => { if (syncRef && !applying) { clearTimeout(pushT); pushT = setTimeout(pushNow, 2000); } };
+
+/* Anbieter 2: eigener Server (Cloudflare Worker). base = '' bedeutet: dieselbe Adresse wie die Seite. */
+function workerRef(base, key){
+  const u = String(base || '').replace(/\/+$/, '') + '/api/state', H = {'Authorization': 'Bearer ' + key};
+  const chk = r => {
+    if (r.status === 401 || r.status === 403) { const e = new Error('auth'); e.auth = true; throw e; }
+    if (r.status === 409) { const e = new Error('conflict'); e.conflict = true; throw e; }
+    if (!r.ok) throw new Error('http ' + r.status);
+  };
+  return {
+    async get(){
+      const r = await fetch(u, {headers: H, cache: 'no-store'});
+      if (r.status === 404) return null;
+      chk(r);
+      if (!(r.headers.get('content-type') || '').includes('json')) throw new Error('kein Server');
+      return await r.json();
+    },
+    async set(d){
+      chk(await fetch(u, {method: 'PUT', headers: Object.assign({'Content-Type': 'application/json'}, H), body: JSON.stringify(d)}));
+    }
+  };
+}
+async function isLexServer(base){
+  try {
+    const r = await fetch(String(base || '').replace(/\/+$/, '') + '/api/state', {cache: 'no-store'});
+    return r.headers.get('x-lexikon') === '1';
+  } catch (_) { return false; }
+}
+async function loadWissen(base, key){
+  try {
+    const r = await fetch(String(base || '').replace(/\/+$/, '') + '/api/wissen', {headers: {'Authorization': 'Bearer ' + key}, cache: 'no-store'});
+    if (!r.ok) { try { const j = await r.json(); wissenMsg = j.hint || j.error || ('Fehler ' + r.status); } catch (_) { wissenMsg = 'Fehler ' + r.status; } return false; }
+    wissenMsg = '';
+    const v = r.headers.get('x-wissen-v') || '';
+    let cur = null; try { cur = JSON.parse(localStorage.getItem(WK) || 'null'); } catch (_) {}
+    if (cur && cur.v === v && SEED.length) return false;
+    const w = await r.json(); if (!applyWissen(w)) return false;
+    try { localStorage.setItem(WK, JSON.stringify({v, w})); } catch (_) {}
+    return true;
+  } catch (_) { return false; }
+}
+async function syncInit(){
+  try {
+    if (window.claude && claude.use) {
+      const db = await claude.use('db'); if (!db) return;
+      syncRef = db.doc('lexikon/state'); syncName = 'Claude-Konto'; syncKind = 'claude';
+    } else {
+      const base = localStorage.getItem(URLK) || '', key = localStorage.getItem(KEYK) || '';
+      if (!base && !/^https?:$/.test(location.protocol)) return;
+      if (!navigator.onLine && !key) return;
+      if (key) { syncRef = workerRef(base, key); syncName = 'deinem Server'; syncKind = 'worker'; wissenNew = await loadWissen(base, key); }
+      else if (await isLexServer(base)) { syncKind = 'worker'; syncName = 'deinem Server'; setSync('auth'); return; }
+      else return;
+    }
+    await pullNow();
+    if (!root.c.length && SEED.length) { root = fromSeed(SEED); resetAll(); }
+    else if (wissenNew) { const f = focus && focus.id; upgradeSeed(root); resetAll(); if (f && index.get(f)) setFocus(index.get(f), true); }
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) pullNow(); });
+    window.addEventListener('online', pullNow);
+  } catch (e) { syncFail(e); }
+}
+function syncDialog(){
+  const d = $('dlg'), base = localStorage.getItem(URLK) || '', has = !!localStorage.getItem(KEYK), here = /^https?:$/.test(location.protocol);
+  d.innerHTML = '<h3>Abgleich mit deinem Server</h3><div style="display:flex;flex-direction:column;gap:8px;min-width:250px">' +
+    '<div class="empty" style="font-size:12px">Hier trägst du den Sync-Schlüssel ein, den du bei Cloudflare festgelegt hast. Danach gleichen sich Handy und Mac automatisch ab.</div>' +
+    '<label style="font-size:12px">Sync-Schlüssel<input id="sk" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" style="width:100%;padding:8px;margin-top:3px" placeholder="' + (has ? '(gespeichert – zum Ändern neu eingeben)' : 'Schlüssel einfügen') + '"></label>' +
+    (here && !base ? '' : '<label style="font-size:12px">Server-Adresse<input id="su" type="url" autocapitalize="off" spellcheck="false" style="width:100%;padding:8px;margin-top:3px" placeholder="https://… .workers.dev" value="' + esc(base) + '"></label>') +
+    '<button class="btn" id="ss">Speichern und abgleichen</button>' + (has ? '<button class="btn dng" id="sx">Abgleich beenden</button>' : '') + '<button class="btn" id="sc">Schließen</button></div>';
+  d.showModal();
+  $('sc').onclick = () => d.close();
+  $('ss').onclick = () => {
+    const k = $('sk').value.trim(), u = $('su') ? $('su').value.trim() : base;
+    if (k) localStorage.setItem(KEYK, k);
+    if (u) localStorage.setItem(URLK, u); else localStorage.removeItem(URLK);
+    if (!localStorage.getItem(KEYK)) { alert('Bitte den Schlüssel eintragen.'); return; }
+    location.reload();
+  };
+  if ($('sx')) $('sx').onclick = () => { localStorage.removeItem(KEYK); localStorage.removeItem(URLK); location.reload(); };
+}
+$('sync').onclick = () => { if (syncKind !== 'claude') syncDialog(); };
+
+/* ----- Start ----- */
+(function init(){
+  root = load() || fromSeed(SEED);
+  reindex(); layout(); index.forEach(n => measure(n)); drawStatic();
+  const h = (location.hash || '').slice(1);
+  const start = (h && index.get(h)) || root;
+  focus = start; setFocus(start, true);
+  syncInit();
+  window.__lex = {get focus(){ return focus; }, get index(){ return index; }, setFocus, E, V, T, get cam(){ return cam; }};
+})();
+
+</script>
+</body></html>

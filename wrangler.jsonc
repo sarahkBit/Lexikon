@@ -1,0 +1,22 @@
+{
+  // Lernlexikon Pflege – Cloudflare-Konfiguration
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "lernlexikon-pflege",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-11-16",
+
+  // Die App selbst (Ordner "public"). Nur /api/* läuft durch den Worker.
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*"]
+  },
+
+  // Speicher für deine Daten. Ohne "id" legt Cloudflare ihn beim ersten Deploy automatisch an.
+  // Falls das nicht klappt: siehe ANLEITUNG.md, Abschnitt "Wenn der Speicher fehlt".
+  "kv_namespaces": [{ "binding": "LEX" }],
+
+  // Zusätzliche Adressen, die den Server von außen ansprechen dürfen (nur nötig, wenn die App
+  // woanders liegt, z. B. GitHub Pages). Normalfall: leer lassen.
+  "vars": { "ALLOWED_ORIGINS": "" }
+}
