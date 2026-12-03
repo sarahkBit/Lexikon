@@ -1,19 +1,9 @@
 {
-  // Lernlexikon Pflege – Cloudflare-Konfiguration
+  // Lernlexikon Pflege – Sync-Server (nur Abgleich + Wissen, die Seite selbst liegt auf GitHub Pages)
   "$schema": "./node_modules/wrangler/config-schema.json",
   "name": "lernlexikon-pflege",
   "main": "src/worker.js",
   "compatibility_date": "2026-11-16",
-
-  // Die App selbst (Ordner "public"). Nur /api/* läuft durch den Worker.
-  "assets": {
-    "directory": "./public",
-    "binding": "ASSETS",
-    "run_worker_first": ["/api/*"]
-  },
-
-  // Speicher für deine Daten. Ohne "id" legt Cloudflare ihn beim ersten Deploy automatisch an.
-  // Falls das nicht klappt: siehe ANLEITUNG.md, Abschnitt "Wenn der Speicher fehlt".
+  // Speicher für deine Notizen. Ohne "id" legt Cloudflare ihn beim Deploy automatisch an.
   "kv_namespaces": [{ "binding": "LEX" }]
-  // Hinweis: ALLOWED_ORIGINS (siehe ANLEITUNG.md) wird bei Cloudflare als Secret eingetragen, nicht hier.
 }

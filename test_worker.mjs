@@ -8,7 +8,7 @@ const doc = t => JSON.stringify({json: JSON.stringify({id: 'root', c: [], t: 'x'
 const gh = {n: 0, ok: true};
 globalThis.fetch = async (u, o) => { gh.n++; gh.u = String(u); gh.h = o.headers; return gh.ok ? new Response(JSON.stringify({kapitel: [{title: 'A', sections: []}], texte: {root: 'x'}})) : new Response('no', {status: 404}); };
 let bad = 0; const ok = (n, c) => { console.log(c ? 'ok  ' : 'FAIL', n); if (!c) bad++; };
-let r = await call('GET', '/'); ok('Seite wird ausgeliefert', (await r.text()).includes('app'));
+let r = await call('GET', '/'); ok('Startadresse antwortet', (await r.text()).includes('Server läuft'));
 r = await call('GET', '/api/state'); ok('ohne Schlüssel 401 + x-lexikon', r.status === 401 && r.headers.get('x-lexikon') === '1');
 r = await call('GET', '/api/state', {headers: {authorization: 'Bearer falsch'}}); ok('falscher Schlüssel 401', r.status === 401);
 r = await call('GET', '/api/state', {headers: H}); ok('leer 404', r.status === 404);
@@ -22,8 +22,8 @@ r = await call('PUT', '/api/state', {headers: H, body: '{"json":"kaputt","t":999
 r = await call('PUT', '/api/state', {headers: H, body: 'nix'}); ok('kein JSON -> 400', r.status === 400);
 r = await call('GET', '/api/history', {headers: H}); const hl = await r.json(); ok('Verlauf listet', hl.items.length === 1);
 r = await call('GET', '/api/history/' + hl.items[0], {headers: H}); ok('Sicherung lesbar (alter Stand)', (await r.json()).t === 100);
-r = await call('OPTIONS', '/api/state', {headers: {origin: 'https://x.github.io'}}); ok('CORS erlaubt', r.headers.get('access-control-allow-origin') === 'https://x.github.io');
-r = await call('OPTIONS', '/api/state', {headers: {origin: 'https://evil.com'}}); ok('CORS fremd verboten', !r.headers.get('access-control-allow-origin'));
+r = await call('OPTIONS', '/api/state', {headers: {origin: 'https://x.github.io'}}); ok('CORS erlaubt', r.headers.get('access-control-allow-origin') === '*');
+r = await call('OPTIONS', '/api/state', {headers: {origin: 'https://evil.com'}}); ok('CORS für jede Seite', r.headers.get('access-control-allow-origin') === '*');
 r = await call('GET', '/api/wissen'); ok('Wissen ohne Schlüssel 401', r.status === 401);
 r = await call('GET', '/api/wissen', {headers: H}); ok('Wissen ohne Einrichtung 503', r.status === 503);
 env.WISSEN_REPO = 'ich/wissen'; env.GITHUB_TOKEN = 'ghp_test'; env.GITHUB_API = 'https://gh.test';

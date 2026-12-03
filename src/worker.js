@@ -24,16 +24,13 @@ function reply(obj, status = 200, extra = {}) {
 }
 
 function corsHeaders(request, env) {
-  const origin = request.headers.get('origin');
-  const allowed = String(env.ALLOWED_ORIGINS || '').split(',').map(s => s.trim()).filter(Boolean);
-  if (!origin || !allowed.includes(origin)) return {};
+  /* Schutz erfolgt über den Schlüssel im Authorization-Header (keine Cookies), daher darf jede Seite anfragen. */
   return {
-    'access-control-allow-origin': origin,
+    'access-control-allow-origin': '*',
     'access-control-allow-headers': 'authorization, content-type',
     'access-control-allow-methods': 'GET, PUT, OPTIONS',
     'access-control-expose-headers': 'x-wissen-v, x-lexikon',
     'access-control-max-age': '86400',
-    'vary': 'Origin',
   };
 }
 
@@ -146,7 +143,6 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     if (url.pathname === '/api' || url.pathname.startsWith('/api/')) return handleApi(request, env, url);
-    if (env.ASSETS) return env.ASSETS.fetch(request);
-    return new Response('Nicht gefunden', {status: 404});
+    return new Response('Lexikon-Server läuft. Die App öffnest du über deine GitHub-Seite.', {status: 200, headers: {'content-type': 'text/plain; charset=utf-8', 'x-lexikon': '1'}});
   },
 };

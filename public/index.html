@@ -919,6 +919,7 @@ if (window.PWA && 'serviceWorker' in navigator) navigator.serviceWorker.register
 /* ----- Abgleich zwischen Geräten: austauschbare Anbieter ----- */
 /* 1) Claude-Link: claude.use('db')   2) Cloudflare-Worker: /api/state mit Schlüssel   3) keiner */
 let wissenMsg = '', wissenNew = false, syncRef = null, pushT = null, applying = false, syncMsg = '', syncName = '', syncKind = '';
+const DEFAULT_SERVER = 'https://lernlexikon-pflege.sarah-knorre.workers.dev';
 const KEYK = STORE_KEY + '-key', URLK = STORE_KEY + '-url', CONFK = STORE_KEY + '-conflict';
 function setSync(s){
   syncMsg = s; const e = $('sync'); if (!e) return;
@@ -1009,7 +1010,7 @@ async function syncInit(){
       const db = await claude.use('db'); if (!db) return;
       syncRef = db.doc('lexikon/state'); syncName = 'Claude-Konto'; syncKind = 'claude';
     } else {
-      const base = localStorage.getItem(URLK) || '', key = localStorage.getItem(KEYK) || '';
+      const base = localStorage.getItem(URLK) || (window.PWA ? DEFAULT_SERVER : ''), key = localStorage.getItem(KEYK) || '';
       if (!base && !/^https?:$/.test(location.protocol)) return;
       if (!navigator.onLine && !key) return;
       if (key) { syncRef = workerRef(base, key); syncName = 'deinem Server'; syncKind = 'worker'; wissenNew = await loadWissen(base, key); }
@@ -1024,7 +1025,7 @@ async function syncInit(){
   } catch (e) { syncFail(e); }
 }
 function syncDialog(){
-  const d = $('dlg'), base = localStorage.getItem(URLK) || '', has = !!localStorage.getItem(KEYK), here = /^https?:$/.test(location.protocol);
+  const d = $('dlg'), base = localStorage.getItem(URLK) || (window.PWA ? DEFAULT_SERVER : ''), has = !!localStorage.getItem(KEYK), here = /^https?:$/.test(location.protocol);
   d.innerHTML = '<h3>Abgleich mit deinem Server</h3><div style="display:flex;flex-direction:column;gap:8px;min-width:250px">' +
     '<div class="empty" style="font-size:12px">Hier trägst du den Sync-Schlüssel ein, den du bei Cloudflare festgelegt hast. Danach gleichen sich Handy und Mac automatisch ab.</div>' +
     '<label style="font-size:12px">Sync-Schlüssel<input id="sk" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" style="width:100%;padding:8px;margin-top:3px" placeholder="' + (has ? '(gespeichert – zum Ändern neu eingeben)' : 'Schlüssel einfügen') + '"></label>' +
