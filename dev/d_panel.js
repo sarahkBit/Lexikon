@@ -261,7 +261,8 @@ const KEYK = STORE_KEY + '-key', URLK = STORE_KEY + '-url', CONFK = STORE_KEY + 
 function setSync(s){
   syncMsg = s; const e = $('sync'); if (!e) return;
   e.style.display = s ? 'inline-block' : 'none';
-  e.textContent = s === 'ok' ? '☁ abgeglichen' : s === 'busy' ? '☁ …' : s === 'auth' ? '☁ Sync einrichten' : s === 'err' ? '☁ Abgleich gestört' : '';
+  e.textContent = s === 'ok' ? '↻ abgeglichen' : s === 'busy' ? '☁ …' : s === 'auth' ? '☁ Sync einrichten' : s === 'err' ? '↻ Abgleich gestört' : '';
+  e.title = s === 'auth' ? 'Sync einrichten' : 'Tippen = jetzt alles abgleichen und nach Updates suchen';
   e.className = (s === 'err' || s === 'auth') ? 'bad' : '';
 }
 const LT = () => +localStorage.getItem(STORE_KEY + '-t') || 0, ST = () => +localStorage.getItem(STORE_KEY + '-s') || 0;
@@ -435,7 +436,32 @@ function syncDialog(){
   $('g_save').onclick = () => { const o = read(); if (!o.token) { $('g_out').textContent = '❌ Bitte den Token eintragen.'; return; } localStorage.setItem(GHK, JSON.stringify(o)); location.reload(); };
   if ($('g_off')) $('g_off').onclick = () => { const o = ghConf(); o.token = ''; localStorage.setItem(GHK, JSON.stringify(o)); location.reload(); };
 }
-$('sync').onclick = () => { if (syncKind !== 'claude') syncDialog(); };
+/* Sync-Knopf: alles sofort abgleichen (eigene Änderungen hoch, Stand + Wissen runter, neue App-Version laden) */
+let swText = null;
+if (/^https?:$/.test(location.protocol)) fetch('sw.js?t=' + Date.now(), {cache: 'no-store'}).then(r => r.ok ? r.text() : null).then(t => { swText = t; }).catch(() => {});
+let syncing = false;
+async function syncAll(){
+  if (syncing) return;
+  if (!navigator.onLine) { setSync('err'); return; }
+  syncing = true; setSync('busy');
+  try {
+    if (saveT) saveNow(); clearTimeout(pushT);
+    if (swText) {
+      const t = await fetch('sw.js?t=' + Date.now(), {cache: 'no-store'}).then(r => r.ok ? r.text() : null).catch(() => null);
+      if (t && t !== swText) {
+        await pushNow();
+        try { const rg = await navigator.serviceWorker.getRegistration(); if (rg) await rg.update(); } catch (_) {}
+        location.reload(); return;
+      }
+    }
+    await pushNow();
+    await pullNow();
+    if (await loadWissen(ghConf())) { const f = focus && focus.id; upgradeSeed(root); resetAll(); if (f && index.get(f)) setFocus(index.get(f), true); }
+    if (syncMsg === 'busy') setSync('ok');
+  } catch (e) { syncFail(e); }
+  syncing = false;
+}
+$('sync').onclick = () => { if (syncKind === 'claude') pullNow(); else if (!syncRef) syncDialog(); else syncAll(); };
 
 /* ----- Start ----- */
 (function init(){

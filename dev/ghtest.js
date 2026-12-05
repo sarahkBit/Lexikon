@@ -1,5 +1,5 @@
 const {chromium}=require('/opt/npm-tools/node_modules/playwright'); const fs=require('fs'); const crypto=require('crypto');
-const files={'wissen.json':fs.readFileSync('repo-wissen/wissen.json','utf8')}; const commits=[]; let perms={push:true}; const TOK='github_pat_TEST';
+const files={'wissen.json':fs.readFileSync('repo-wissen/wissen.json','utf8')}; const commits=[]; let perms={push:true}; const TOK='github_pat_TEST'; const SWP=process.env.SWP;
 const sha=t=>crypto.createHash('sha1').update(t).digest('hex');
 async function route(r){ const q=r.request(), u=new URL(q.url()), h=q.headers();
  const cors={'access-control-allow-origin':'*','access-control-allow-headers':'*','access-control-allow-methods':'GET,PUT,OPTIONS'};
@@ -44,6 +44,14 @@ async function route(r){ const q=r.request(), u=new URL(q.url()), h=q.headers();
  await A.goto('http://localhost:8803/#'+sc.id); await A.waitForTimeout(1500); console.log('8c Hinweis:', await A.locator('#pbody .hint').count());
  await A.click('#pbody [data-act=addnote][data-a="-1"]'); await A.fill('#ned','Mitschrift LF1'); await A.click('[data-act=savenote]'); await A.waitForTimeout(6000);
  await B.reload(); await B.waitForTimeout(3000); console.log('8d iPhone sieht Schul-Notiz:', await B.evaluate(id=>__lex.index.get(id)&&__lex.index.get(id).nt.map(n=>n.t).join(','),sc.id), JSON.stringify(commits.slice(-1)));
+ // Sync-Knopf: ohne Neuladen holen
+ await A.goto('http://localhost:8803/'); await A.waitForTimeout(2500);
+ const W3=JSON.parse(files['wissen.json']); W3.texte['1.1.2']='KNOPF-UPDATE'; files['wissen.json']=JSON.stringify(W3);
+ await B.goto('http://localhost:8803/#s1.1.1'); await B.waitForTimeout(2500); await B.click('#pbody [data-act=addnote][data-a="-1"]'); await B.fill('#ned','Notiz fuer Knopf'); await B.click('[data-act=savenote]'); await B.waitForTimeout(6000);
+ await A.evaluate(()=>{window.__noReload=1}); await A.click('#sync'); await A.waitForTimeout(2500);
+ console.log('8e Knopf:', await A.textContent('#sync'), '| Wissen:', await A.evaluate(()=>__lex.index.get('s1.1.2').x), '| Notiz:', await A.evaluate(()=>__lex.index.get('s1.1.1').nt.map(n=>n.t).includes('Notiz fuer Knopf')), '| nicht neu geladen:', await A.evaluate(()=>window.__noReload===1));
+ fs.appendFileSync(SWP, '\n// neu'); await A.click('#sync'); await A.waitForTimeout(3000);
+ console.log('8f neue App-Version -> neu geladen:', await A.evaluate(()=>window.__noReload===undefined));
  // offline
  await A.context().setOffline(true); await A.reload().catch(()=>{}); await A.waitForTimeout(2000); console.log('9 offline Bücher', await cnt(A).catch(()=>'weg'), await A.textContent('#sync').catch(()=>'')); await A.context().setOffline(false);
  perms={push:false}; const C=await dev(); await C.goto('http://localhost:8803/'); await C.click('#menu'); await C.click('#my'); await C.fill('#g_tok',TOK); await C.click('#g_test'); await C.waitForTimeout(1000); console.log('10 ohne Schreibrecht:', (await C.innerText('#g_out')).split('\n')[2]);
