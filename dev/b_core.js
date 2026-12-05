@@ -7,6 +7,10 @@ const WK = STORE_KEY + '-wissen';
 function applyWissen(w){ if (!w || !Array.isArray(w.kapitel) || !w.texte || typeof w.texte !== 'object') return false; SEED = w.kapitel; SEED_TEXT = w.texte; return true; }
 if (!SEED.length) { try { const c = JSON.parse(localStorage.getItem(WK) || 'null'); if (c) applyWissen(c.w); } catch (e) {} }
 
+/* Sonderbücher (z. B. „Schule“): Angaben direkt im Kapitel-Eintrag von wissen.json (lage, farbe, hinweis) */
+function chMeta(n){ if (!n || n.depth !== 1) return null; const m = /^s(\d+)$/.exec(n.id); return m ? (SEED[+m[1] - 1] || null) : null; }
+function isTop(n){ const m = chMeta(n); return !!(m && m.lage === 'oben'); }
+function label(n){ return (n.num ? n.num + ' ' : '') + n.t; }
 function newId(){ return 'u' + Date.now().toString(36) + (uid++).toString(36); }
 function fromSeed(seed){
   const mk = (t, c, path) => ({id: 's' + path, t, x: (SEED_TEXT[path] || ''), nt: [], c: c || []});
@@ -28,8 +32,9 @@ function reindex(){
   index = new Map();
   const rec = (n, p, d, i, num) => {
     n.parent = p; n.depth = d; n.idx = i; n.num = num; index.set(n.id, n);
-    n.col = d === 0 ? '#5a3a22' : d === 1 ? COL[(i) % COL.length] : p.col;
-    n.c.forEach((c, j) => rec(c, n, d + 1, j, d === 0 ? String(j + 1) : num + '.' + (j + 1)));
+    const cm = chMeta(n); if (cm && cm.lage === 'oben') n.num = '';
+    n.col = d === 0 ? '#5a3a22' : d === 1 ? ((cm && cm.farbe) || COL[(i) % COL.length]) : p.col;
+    n.c.forEach((c, j) => rec(c, n, d + 1, j, d === 0 ? String(j + 1) : (n.num ? n.num + '.' : '') + (j + 1)));
   };
   rec(root, null, 0, 0, '');
 }
@@ -82,10 +87,20 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && sav
 const D2R = Math.PI / 180;
 const SHELF_Y0 = 150, SHELF_DY = 96, CAB_HW = 285, CH_X = 142;
 function shelfY(j){ return SHELF_Y0 + SHELF_DY * j; }
+const LEAN = 18; /* Neigung des angelehnten Buchs in Grad */
 function layout(){
-  const k = root.c.length, nl = Math.ceil(k / 2);
+  const cab = root.c.filter(c => !isTop(c)), k = cab.length, nl = Math.ceil(k / 2);
   root.px = 0; root.py = 0; root.th = 0; root.side = 1;
-  root.c.forEach((c, i) => {
+  /* Bücher „oben“: stehen schräg auf der Schrankkrone und lehnen am Pflege-Schild */
+  root.c.filter(isTop).forEach((c, i) => {
+    measure(c); c.side = 1; c.th = 0;
+    const L = c.lw.w, t = c.lw.h, s = Math.sin(LEAN * D2R), co = Math.cos(LEAN * D2R);
+    const crown = shelfY(0) - SHELF_DY + 6 - 40, R = 50 + i * (t + 2);
+    c.py = crown - co * L / 2 - s * t / 2;
+    c.px = (R + t / 2 + s * c.py) / co;
+    c.qx = c.px; c.qy = c.py;
+  });
+  cab.forEach((c, i) => {
     const left = i < nl, s = left ? -1 : 1, j = left ? i : i - nl;
     measure(c);
     c.side = s; c.th = 0;
@@ -126,7 +141,7 @@ function wrap(s, fs, bold, maxW){
 function fsOf(n){ return n.depth === 1 ? 13.5 : n.depth === 2 ? 12.5 : 12; }
 function measure(n){
   if (n.depth === 0) { n.lw = {lines: ['Pflege'], w: 92, h: 92, fs: 20}; return; }
-  const num = n.num + ' ';
+  const num = n.num ? n.num + ' ' : '';
   if (n.depth >= 2) {
     const fs = 12.5, lines = wrap(num + n.t, fs, false, 170);
     const mw = Math.max.apply(null, lines.map(l => textW(l, fs, false)));
@@ -138,6 +153,7 @@ function measure(n){
   const lines = wrap(num + n.t, fs, bold, 150);
   const w = Math.max.apply(null, lines.map(l => textW(l, fs, bold))) + 22 + 11;
   n.lw = {lines, w, h: lines.length * (fs + 3) + 18, fs};
+  if (isTop(n)) { n.lw.w = Math.max(w, 118); n.lw.h += 6; } /* angelehntes Buch: etwas größer */
 }
 
 /* ===== Hilfen ===== */
@@ -157,7 +173,7 @@ function snippet(n){
 }
 function toMarkdown(n, lvl){
   lvl = lvl || 1; let o = '';
-  if (n.depth > 0) o += '#'.repeat(Math.min(lvl, 6)) + ' ' + n.num + ' ' + n.t + '\n\n';
+  if (n.depth > 0) o += '#'.repeat(Math.min(lvl, 6)) + ' ' + label(n) + '\n\n';
   if (hasContent(n)) o += n.x.trim() + '\n\n';
   n.nt.forEach(t => { o += '> Notiz: ' + t.t.replace(/\n/g, ' ') + '\n\n'; });
   n.c.forEach(c => { o += toMarkdown(c, n.depth === 0 ? 1 : lvl + 1); });

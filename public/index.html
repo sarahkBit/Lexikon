@@ -165,6 +165,10 @@ const WK = STORE_KEY + '-wissen';
 function applyWissen(w){ if (!w || !Array.isArray(w.kapitel) || !w.texte || typeof w.texte !== 'object') return false; SEED = w.kapitel; SEED_TEXT = w.texte; return true; }
 if (!SEED.length) { try { const c = JSON.parse(localStorage.getItem(WK) || 'null'); if (c) applyWissen(c.w); } catch (e) {} }
 
+/* Sonderbücher (z. B. „Schule“): Angaben direkt im Kapitel-Eintrag von wissen.json (lage, farbe, hinweis) */
+function chMeta(n){ if (!n || n.depth !== 1) return null; const m = /^s(\d+)$/.exec(n.id); return m ? (SEED[+m[1] - 1] || null) : null; }
+function isTop(n){ const m = chMeta(n); return !!(m && m.lage === 'oben'); }
+function label(n){ return (n.num ? n.num + ' ' : '') + n.t; }
 function newId(){ return 'u' + Date.now().toString(36) + (uid++).toString(36); }
 function fromSeed(seed){
   const mk = (t, c, path) => ({id: 's' + path, t, x: (SEED_TEXT[path] || ''), nt: [], c: c || []});
@@ -186,8 +190,9 @@ function reindex(){
   index = new Map();
   const rec = (n, p, d, i, num) => {
     n.parent = p; n.depth = d; n.idx = i; n.num = num; index.set(n.id, n);
-    n.col = d === 0 ? '#5a3a22' : d === 1 ? COL[(i) % COL.length] : p.col;
-    n.c.forEach((c, j) => rec(c, n, d + 1, j, d === 0 ? String(j + 1) : num + '.' + (j + 1)));
+    const cm = chMeta(n); if (cm && cm.lage === 'oben') n.num = '';
+    n.col = d === 0 ? '#5a3a22' : d === 1 ? ((cm && cm.farbe) || COL[(i) % COL.length]) : p.col;
+    n.c.forEach((c, j) => rec(c, n, d + 1, j, d === 0 ? String(j + 1) : (n.num ? n.num + '.' : '') + (j + 1)));
   };
   rec(root, null, 0, 0, '');
 }
@@ -240,10 +245,20 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && sav
 const D2R = Math.PI / 180;
 const SHELF_Y0 = 150, SHELF_DY = 96, CAB_HW = 285, CH_X = 142;
 function shelfY(j){ return SHELF_Y0 + SHELF_DY * j; }
+const LEAN = 18; /* Neigung des angelehnten Buchs in Grad */
 function layout(){
-  const k = root.c.length, nl = Math.ceil(k / 2);
+  const cab = root.c.filter(c => !isTop(c)), k = cab.length, nl = Math.ceil(k / 2);
   root.px = 0; root.py = 0; root.th = 0; root.side = 1;
-  root.c.forEach((c, i) => {
+  /* Bücher „oben“: stehen schräg auf der Schrankkrone und lehnen am Pflege-Schild */
+  root.c.filter(isTop).forEach((c, i) => {
+    measure(c); c.side = 1; c.th = 0;
+    const L = c.lw.w, t = c.lw.h, s = Math.sin(LEAN * D2R), co = Math.cos(LEAN * D2R);
+    const crown = shelfY(0) - SHELF_DY + 6 - 40, R = 50 + i * (t + 2);
+    c.py = crown - co * L / 2 - s * t / 2;
+    c.px = (R + t / 2 + s * c.py) / co;
+    c.qx = c.px; c.qy = c.py;
+  });
+  cab.forEach((c, i) => {
     const left = i < nl, s = left ? -1 : 1, j = left ? i : i - nl;
     measure(c);
     c.side = s; c.th = 0;
@@ -284,7 +299,7 @@ function wrap(s, fs, bold, maxW){
 function fsOf(n){ return n.depth === 1 ? 13.5 : n.depth === 2 ? 12.5 : 12; }
 function measure(n){
   if (n.depth === 0) { n.lw = {lines: ['Pflege'], w: 92, h: 92, fs: 20}; return; }
-  const num = n.num + ' ';
+  const num = n.num ? n.num + ' ' : '';
   if (n.depth >= 2) {
     const fs = 12.5, lines = wrap(num + n.t, fs, false, 170);
     const mw = Math.max.apply(null, lines.map(l => textW(l, fs, false)));
@@ -296,6 +311,7 @@ function measure(n){
   const lines = wrap(num + n.t, fs, bold, 150);
   const w = Math.max.apply(null, lines.map(l => textW(l, fs, bold))) + 22 + 11;
   n.lw = {lines, w, h: lines.length * (fs + 3) + 18, fs};
+  if (isTop(n)) { n.lw.w = Math.max(w, 118); n.lw.h += 6; } /* angelehntes Buch: etwas größer */
 }
 
 /* ===== Hilfen ===== */
@@ -315,7 +331,7 @@ function snippet(n){
 }
 function toMarkdown(n, lvl){
   lvl = lvl || 1; let o = '';
-  if (n.depth > 0) o += '#'.repeat(Math.min(lvl, 6)) + ' ' + n.num + ' ' + n.t + '\n\n';
+  if (n.depth > 0) o += '#'.repeat(Math.min(lvl, 6)) + ' ' + label(n) + '\n\n';
   if (hasContent(n)) o += n.x.trim() + '\n\n';
   n.nt.forEach(t => { o += '> Notiz: ' + t.t.replace(/\n/g, ' ') + '\n\n'; });
   n.c.forEach(c => { o += toMarkdown(c, n.depth === 0 ? 1 : lvl + 1); });
@@ -387,7 +403,7 @@ function drawShelves(){
     se('rect', {x: a, y: S.y, width: b - a, height: 3, rx: 1.5, fill: '#b8975a'}, g);
     if (S.label) {
       const t = se('text', {x: S.x0 + 6, y: S.y + PL - 4.5, 'font-size': 10.5, 'font-style': 'italic', fill: '#f6e3b0', 'font-family': FONT}, g);
-      let s = (S.label.num ? S.label.num + ' ' : '') + S.label.t;
+      let s = label(S.label);
       const maxw = (S.x1 - S.x0) - 12;
       while (s.length > 4 && textW(s, 10.5, false) > maxw) s = s.slice(0, -2);
       t.textContent = s;
@@ -407,7 +423,7 @@ function createEl(n){
   const col = n.col;
   const edge = se('path', {fill: 'none', display: 'none'}, gEdge);
   const g = se('g', {class: 'nd', 'data-id': n.id}, gNode);
-  const ttl = se('title', {}, g); ttl.textContent = n.num ? n.num + ' ' + n.t : n.t;
+  const ttl = se('title', {}, g); ttl.textContent = label(n);
   const hit = se('circle', {r: 12, fill: 'transparent'}, g);
   const tb = tinyBook(g, n); tb.r.setAttribute('fill', col);
   const pg = se('g', {}, g);
@@ -418,15 +434,16 @@ function createEl(n){
     o.txt = se('text', {'text-anchor': 'middle', 'dominant-baseline': 'central', fill: '#f6e3b0', 'font-weight': 700, 'font-size': 21, 'letter-spacing': '.04em'}, pg);
     o.txt.textContent = 'Pflege';
   } else if (n.depth === 1) {
-    const bk = se('g', {class: 'bk'}, pg);
+    const pr = isTop(n) ? se('g', {transform: 'rotate(' + (90 - LEAN) + ')'}, pg) : pg; /* angelehnt: Schrift von oben nach unten */
+    const bk = se('g', {class: 'bk'}, pr);
     o.pages = se('rect', {fill: '#f1e4c0', stroke: '#a98a55', 'stroke-width': .8, rx: 2}, bk);
     o.rect = se('rect', {class: 'pill', rx: 3}, bk);
     o.spine = se('rect', {rx: 3}, bk);
     o.sl = se('path', {fill: 'none', 'stroke-width': 1}, bk);
     o.inner = se('rect', {fill: 'none', stroke: 'rgba(232,201,122,.8)', 'stroke-width': .9, rx: 2}, bk);
-    o.txt = se('text', {'text-anchor': 'middle'}, pg);
-    o.bd = se('path', {d: 'M-4.5,0 L4.5,0 L4.5,14 L0,10.4 L-4.5,14 Z', fill: '#b8312f', stroke: '#fbf0d6', 'stroke-width': 1}, pg);
-    o.bn = se('g', {}, pg);
+    o.txt = se('text', {'text-anchor': 'middle'}, pr);
+    o.bd = se('path', {d: 'M-4.5,0 L4.5,0 L4.5,14 L0,10.4 L-4.5,14 Z', fill: '#b8312f', stroke: '#fbf0d6', 'stroke-width': 1}, pr);
+    o.bn = se('g', {}, pr);
     se('circle', {r: 7.5, fill: '#e8c14a', stroke: '#fbf0d6', 'stroke-width': 1.4}, o.bn);
     o.bnt = se('text', {'text-anchor': 'middle', 'dominant-baseline': 'central', 'font-size': 8.5, 'font-weight': 700, fill: '#5a4500'}, o.bn);
     layoutPill(o);
@@ -460,7 +477,7 @@ function layoutPill(o){
     o.txt.setAttribute('font-size', L.fs); o.txt.setAttribute('font-family', FONT);
     o.bd.setAttribute('transform', 'translate(' + (x0 + L.w - 13) + ',' + (y0 + 1) + ')');
     o.bn.setAttribute('transform', 'translate(' + (x0 + L.w / 2 + 2.5) + ',' + (y0 + L.h - 19) + ')');
-    o.ttl.textContent = n.num + ' ' + n.t;
+    o.ttl.textContent = label(n);
     return;
   }
   const L = n.lw, x0 = -L.w / 2, y0 = -L.h / 2;
@@ -475,7 +492,7 @@ function layoutPill(o){
   o.txt.setAttribute('font-size', fs); o.txt.setAttribute('font-weight', 700);
   o.bd.setAttribute('transform', 'translate(' + (L.w / 2 - 16) + ',' + (y0 - 6) + ')');
   o.bn.setAttribute('transform', 'translate(' + (x0 + 3) + ',' + (y0 + 2) + ')');
-  o.ttl.textContent = n.num + ' ' + n.t;
+  o.ttl.textContent = label(n);
 }
 function styleEl(o){
   const n = o.n;
@@ -555,7 +572,10 @@ function fit(jump){
   const add = (x, y, w, h) => { x0 = Math.min(x0, x - w / 2); x1 = Math.max(x1, x + w / 2); y0 = Math.min(y0, y - h / 2); y1 = Math.max(y1, y + h / 2); };
   const r = viewRect(), wide = r.aw > 700;
   if (open === root || !BB) {
-    root.c.forEach(c => add(c.px, c.py, c.lw.w, c.lw.h));
+    root.c.forEach(c => {
+      if (isTop(c)) { const s = Math.sin(LEAN * D2R), co = Math.cos(LEAN * D2R); add(c.px, c.py, c.lw.w * s + c.lw.h * co, c.lw.w * co + c.lw.h * s); }
+      else add(c.px, c.py, c.lw.w, c.lw.h);
+    });
     add(0, -20, 100, 100);
   } else {
     x0 = BB.x0; x1 = BB.x1; y0 = BB.y0; y1 = BB.y1;
@@ -576,7 +596,7 @@ function fit(jump){
 /* ----- Statisch: Bücherregal ----- */
 function drawStatic(){
   gStatic.textContent = '';
-  const k = root.c.length, nl = Math.ceil(k / 2);
+  const k = root.c.filter(c => !isTop(c)).length, nl = Math.ceil(k / 2);
   const top = shelfY(0) - SHELF_DY + 6, bot = shelfY(Math.max(nl - 1, 0)) + 18, hw = CAB_HW;
   /* Rückwand */
   se('rect', {x: -hw, y: top, width: 2 * hw, height: bot - top, fill: '#5b3d22', opacity: .55}, gStatic);
@@ -599,7 +619,7 @@ function drawStatic(){
   }
   /* Kleine Bücher neben den Kapiteln = Unterpunkte */
   root.c.forEach(ch => {
-    const m = ch.c.length; if (!m || !ch.lw) return;
+    const m = ch.c.length; if (!m || !ch.lw || isTop(ch)) return;
     const s = ch.side, avail = CAB_HW - 10 - (Math.abs(ch.px) + ch.lw.w / 2) - 8;
     const step = Math.max(3.4, Math.min(6.4, avail / m)), cnt = Math.min(m, Math.max(1, Math.floor(avail / 3.4)));
     const yb = ch.py + ch.lw.h / 2 + 7;
@@ -688,7 +708,7 @@ function renderReader(){
     '<button class="btn sm" data-act="redit">✎ Bearbeiten</button><button class="btn sm pri" data-act="rclose">✕ Zuklappen</button></div>';
   h += '<div class="rscroll"><article class="rbook"><div class="rnum" style="color:' + n.col + '">' + (n === root ? 'START' : esc(n.num)) + '</div><h1>' + esc(n.t) + '</h1><div class="orn">❦</div>';
   const bl = blocks(n.x);
-  if (!bl.length) h += '<div class="empty">Noch kein Inhalt.</div>';
+  if (!bl.length) h += hintHTML(n) || '<div class="empty">Noch kein Inhalt.</div>';
   bl.forEach((b, k) => {
     h += '<div class="rrow"><div class="blk' + (k === 0 && !/^(- |##|\*\*)/.test(b) ? ' dc' : '') + '">' + renderBlock(b) + '<button class="addn" title="Randnotiz an dieser Stelle" data-act="addnote" data-a="' + k + '">＋</button></div><div class="rmar">';
     n.nt.filter(t => t.a === k).forEach(t => h += noteHTML(t));
@@ -698,8 +718,8 @@ function renderReader(){
   const gen = n.nt.filter(t => t.a < 0 || t.a >= bl.length);
   if (gen.length || noteAt === -1) { h += '<h5>Notizen</h5>'; gen.forEach(t => h += noteHTML(t)); if (noteAt === -1) h += noteEditor(-1); }
   else h += '<div class="row"><button class="btn sm" data-act="addnote" data-a="-1">＋ Allgemeine Notiz</button></div>';
-  if (n.c.length) h += '<h5>Unterpunkte</h5><div class="chips">' + n.c.map(c => '<span class="chip" data-go="' + c.id + '">' + (hasContent(c) ? '<i></i>' : '') + esc(c.num + ' ' + c.t) + '</span>').join('') + '</div>';
-  h += '<div class="rnav">' + (pv ? '<span class="chip" data-go="' + pv.id + '">‹ ' + esc((pv.num ? pv.num + ' ' : '') + pv.t) + '</span>' : '<span></span>') + (nx ? '<span class="chip" data-go="' + nx.id + '">' + esc(nx.num + ' ' + nx.t) + ' ›</span>' : '') + '</div></article></div>';
+  if (n.c.length) h += '<h5>Unterpunkte</h5><div class="chips">' + n.c.map(c => '<span class="chip" data-go="' + c.id + '">' + (hasContent(c) ? '<i></i>' : '') + esc(label(c)) + '</span>').join('') + '</div>';
+  h += '<div class="rnav">' + (pv ? '<span class="chip" data-go="' + pv.id + '">‹ ' + esc(label(pv)) + '</span>' : '<span></span>') + (nx ? '<span class="chip" data-go="' + nx.id + '">' + esc(label(nx)) + ' ›</span>' : '') + '</div></article></div>';
   R.innerHTML = h; R.classList.add('on'); document.body.classList.add('rd');
   R.querySelector('.rscroll').scrollTop = keep; readerNode = n;
   if (noteAt !== null) { const t = $('ned'); if (t) t.focus(); }
@@ -716,6 +736,7 @@ function renderBlock(b){
   }
   return o;
 }
+function hintHTML(n){ const m = chMeta(n); return m && m.hinweis ? '<div class="empty hint">' + blocks(m.hinweis).map(renderBlock).join('') + '</div>' : ''; }
 function noteHTML(nt){
   if (noteEdit === nt.id) return '<div class="note" data-nid="' + nt.id + '" style="background:#fffbe0"><textarea id="nedit" style="min-height:56px">' + esc(nt.t) + '</textarea><div class="acts"><button class="ok" data-act="savenoteedit">Änderung speichern</button><button data-act="cancelnoteedit">Abbrechen</button></div></div>';
   return '<div class="note" data-nid="' + nt.id + '"><div>' + esc(nt.t).replace(/\n/g, '<br>') + '</div><div class="acts"><button class="ok" data-act="adopt">↳ In den Text übernehmen</button><button data-act="editnote">✎ Bearbeiten</button><button data-act="delnote">Löschen</button></div></div>';
@@ -737,7 +758,7 @@ function renderPanel(){
     h += '<div class="row"><button class="btn pri" data-act="edit">✎ Bearbeiten</button><button class="btn" data-act="addchild">＋ Unterpunkt</button>' + (n !== root ? '<button class="btn dng" data-act="del">Löschen</button>' : '') + '</div>';
     const bl = readerOpen ? [] : blocks(n.x);
     if (readerOpen) h += '<div class="empty">Der Text ist gerade aufgeschlagen.</div>';
-    else if (!bl.length) h += '<div class="empty">Noch kein Inhalt. Tippe auf „Bearbeiten“, um die erste Info einzutragen.</div>';
+    else if (!bl.length) h += hintHTML(n) || '<div class="empty">Noch kein Inhalt. Tippe auf „Bearbeiten“, um die erste Info einzutragen.</div>';
     else h += '<div class="row"><button class="btn" data-act="ropen">📖 Ganz aufschlagen</button></div>';
     bl.forEach((b, i) => {
       h += '<div class="blk' + (i === 0 && !/^(- |##|\*\*)/.test(b) ? ' dc' : '') + '">' + renderBlock(b) + '<button class="addn" title="Randnotiz an dieser Stelle" data-act="addnote" data-a="' + i + '">＋</button></div>';
@@ -749,10 +770,10 @@ function renderPanel(){
     else if (gen.length || noteAt === -1) { h += '<h5>Notizen</h5>'; gen.forEach(t => h += noteHTML(t)); if (noteAt === -1) h += noteEditor(-1); else h += '<div class="row"><button class="btn sm" data-act="addnote" data-a="-1">＋ Allgemeine Notiz</button></div>'; }
     else h += '<div class="row"><button class="btn sm" data-act="addnote" data-a="-1">＋ Allgemeine Notiz</button></div>';
     if (n.c.length) {
-      h += '<h5>Unterpunkte (' + n.c.length + ')</h5><div class="chips">' + n.c.map(c => '<span class="chip" data-go="' + c.id + '">' + (hasContent(c) ? '<i></i>' : '') + esc(c.num + ' ' + c.t) + '</span>').join('') + '</div>';
+      h += '<h5>Unterpunkte (' + n.c.length + ')</h5><div class="chips">' + n.c.map(c => '<span class="chip" data-go="' + c.id + '">' + (hasContent(c) ? '<i></i>' : '') + esc(label(c)) + '</span>').join('') + '</div>';
     }
     if (n.parent && n.parent.c.length > 1) {
-      h += '<h5>Auf gleicher Ebene</h5><div class="chips">' + n.parent.c.filter(c => c !== n).map(c => '<span class="chip" data-go="' + c.id + '">' + (hasContent(c) ? '<i></i>' : '') + esc(c.num + ' ' + c.t) + '</span>').join('') + '</div>';
+      h += '<h5>Auf gleicher Ebene</h5><div class="chips">' + n.parent.c.filter(c => c !== n).map(c => '<span class="chip" data-go="' + c.id + '">' + (hasContent(c) ? '<i></i>' : '') + esc(label(c)) + '</span>').join('') + '</div>';
     }
   }
   pb.innerHTML = h;
@@ -766,7 +787,7 @@ function renderCrumbs(){
   pathOf(focus).forEach((n, i, a) => {
     if (i) c.appendChild(document.createTextNode('›'));
     const e = document.createElement(n === focus ? 'b' : 'a');
-    e.textContent = n === root ? 'Pflege' : n.num + ' ' + n.t;
+    e.textContent = n === root ? 'Pflege' : label(n);
     if (n !== focus) e.onclick = () => setFocus(n);
     c.appendChild(e);
   });
@@ -858,14 +879,14 @@ q.addEventListener('input', () => {
   const out = [];
   index.forEach(n => {
     if (n === root) return;
-    const tt = (n.num + ' ' + n.t).toLowerCase(), tx = ((n.x || '') + ' ' + n.nt.map(t => t.t).join(' ')).toLowerCase();
+    const tt = (label(n)).toLowerCase(), tx = ((n.x || '') + ' ' + n.nt.map(t => t.t).join(' ')).toLowerCase();
     const sc = tt.includes(s) ? 2 : tx.includes(s) ? 1 : 0;
     if (sc) out.push({n, sc, tx});
   });
   out.sort((a, b) => b.sc - a.sc);
   res.innerHTML = out.slice(0, 40).map(o => {
     let sn = ''; if (o.sc === 1) { const i = o.tx.indexOf(s); sn = '…' + esc(o.tx.slice(Math.max(0, i - 30), i + 50)) + '…'; }
-    return '<div data-r="' + o.n.id + '"><b>' + esc(o.n.num + ' ' + o.n.t) + '</b><small>' + esc(pathOf(o.n).slice(1, -1).map(p => p.t).join(' › ')) + (sn ? ' · ' + sn : '') + '</small></div>';
+    return '<div data-r="' + o.n.id + '"><b>' + esc(label(o.n)) + '</b><small>' + esc(pathOf(o.n).slice(1, -1).map(p => p.t).join(' › ')) + (sn ? ' · ' + sn : '') + '</small></div>';
   }).join('') || '<div>Keine Treffer</div>';
   res.style.display = 'block';
 });
@@ -979,7 +1000,7 @@ async function pullNow(){
     else setSync('ok');
   } catch (e) { applying = false; syncFail(e); }
 }
-window.onLocalSaved = () => { if (syncRef && !applying) { if (focus && focus.depth) lastEdit = focus.num + ' ' + focus.t; clearTimeout(pushT); pushT = setTimeout(pushNow, 4000); } };
+window.onLocalSaved = () => { if (syncRef && !applying) { if (focus && focus.depth) lastEdit = label(focus); clearTimeout(pushT); pushT = setTimeout(pushNow, 4000); } };
 
 /* Anbieter 2: GitHub direkt (wie Toollib). Wissen = wissen.json, dein Stand = lexikon-stand.json im privaten Repo. */
 const GHK = STORE_KEY + '-gh';

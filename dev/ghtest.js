@@ -36,6 +36,14 @@ async function route(r){ const q=r.request(), u=new URL(q.url()), h=q.headers();
  // Wissens-Update
  const W=JSON.parse(files['wissen.json']); W.texte['1.1.3']=(W.texte['1.1.3']||'')+'\n\nNEU AUS DEM REPO'; files['wissen.json']=JSON.stringify(W);
  await A.reload(); await A.waitForTimeout(3000); console.log('8 Wissens-Update da:', await A.evaluate(()=>__lex.index.get('s1.1.3').x.includes('NEU AUS DEM REPO')), 'Notizen bleiben', await A.evaluate(()=>__lex.index.get('s1.1.1').nt.length));
+ // Neues Sonderbuch „Schule“ kommt über wissen.json dazu, Notizen bleiben
+ const W2=JSON.parse(files['wissen.json']); W2.kapitel.push({title:'Schule',sections:[],lage:'oben',farbe:'#7b4fa8',hinweis:'**Dein Schulheft.** Test'}); files['wissen.json']=JSON.stringify(W2);
+ await A.reload(); await A.waitForTimeout(3000);
+ const sc=await A.evaluate(()=>{const n=[...__lex.index.values()].find(x=>x.t==='Schule'); return n?{id:n.id,num:n.num,col:n.col}:null});
+ console.log('8b Schule da:', JSON.stringify(sc), 'Notizen bleiben', await A.evaluate(()=>__lex.index.get('s1.1.1').nt.length));
+ await A.goto('http://localhost:8803/#'+sc.id); await A.waitForTimeout(1500); console.log('8c Hinweis:', await A.locator('#pbody .hint').count());
+ await A.click('#pbody [data-act=addnote][data-a="-1"]'); await A.fill('#ned','Mitschrift LF1'); await A.click('[data-act=savenote]'); await A.waitForTimeout(6000);
+ await B.reload(); await B.waitForTimeout(3000); console.log('8d iPhone sieht Schul-Notiz:', await B.evaluate(id=>__lex.index.get(id)&&__lex.index.get(id).nt.map(n=>n.t).join(','),sc.id), JSON.stringify(commits.slice(-1)));
  // offline
  await A.context().setOffline(true); await A.reload().catch(()=>{}); await A.waitForTimeout(2000); console.log('9 offline Bücher', await cnt(A).catch(()=>'weg'), await A.textContent('#sync').catch(()=>'')); await A.context().setOffline(false);
  perms={push:false}; const C=await dev(); await C.goto('http://localhost:8803/'); await C.click('#menu'); await C.click('#my'); await C.fill('#g_tok',TOK); await C.click('#g_test'); await C.waitForTimeout(1000); console.log('10 ohne Schreibrecht:', (await C.innerText('#g_out')).split('\n')[2]);

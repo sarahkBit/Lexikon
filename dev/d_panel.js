@@ -12,7 +12,7 @@ function renderReader(){
     '<button class="btn sm" data-act="redit">✎ Bearbeiten</button><button class="btn sm pri" data-act="rclose">✕ Zuklappen</button></div>';
   h += '<div class="rscroll"><article class="rbook"><div class="rnum" style="color:' + n.col + '">' + (n === root ? 'START' : esc(n.num)) + '</div><h1>' + esc(n.t) + '</h1><div class="orn">❦</div>';
   const bl = blocks(n.x);
-  if (!bl.length) h += '<div class="empty">Noch kein Inhalt.</div>';
+  if (!bl.length) h += hintHTML(n) || '<div class="empty">Noch kein Inhalt.</div>';
   bl.forEach((b, k) => {
     h += '<div class="rrow"><div class="blk' + (k === 0 && !/^(- |##|\*\*)/.test(b) ? ' dc' : '') + '">' + renderBlock(b) + '<button class="addn" title="Randnotiz an dieser Stelle" data-act="addnote" data-a="' + k + '">＋</button></div><div class="rmar">';
     n.nt.filter(t => t.a === k).forEach(t => h += noteHTML(t));
@@ -22,8 +22,8 @@ function renderReader(){
   const gen = n.nt.filter(t => t.a < 0 || t.a >= bl.length);
   if (gen.length || noteAt === -1) { h += '<h5>Notizen</h5>'; gen.forEach(t => h += noteHTML(t)); if (noteAt === -1) h += noteEditor(-1); }
   else h += '<div class="row"><button class="btn sm" data-act="addnote" data-a="-1">＋ Allgemeine Notiz</button></div>';
-  if (n.c.length) h += '<h5>Unterpunkte</h5><div class="chips">' + n.c.map(c => '<span class="chip" data-go="' + c.id + '">' + (hasContent(c) ? '<i></i>' : '') + esc(c.num + ' ' + c.t) + '</span>').join('') + '</div>';
-  h += '<div class="rnav">' + (pv ? '<span class="chip" data-go="' + pv.id + '">‹ ' + esc((pv.num ? pv.num + ' ' : '') + pv.t) + '</span>' : '<span></span>') + (nx ? '<span class="chip" data-go="' + nx.id + '">' + esc(nx.num + ' ' + nx.t) + ' ›</span>' : '') + '</div></article></div>';
+  if (n.c.length) h += '<h5>Unterpunkte</h5><div class="chips">' + n.c.map(c => '<span class="chip" data-go="' + c.id + '">' + (hasContent(c) ? '<i></i>' : '') + esc(label(c)) + '</span>').join('') + '</div>';
+  h += '<div class="rnav">' + (pv ? '<span class="chip" data-go="' + pv.id + '">‹ ' + esc(label(pv)) + '</span>' : '<span></span>') + (nx ? '<span class="chip" data-go="' + nx.id + '">' + esc(label(nx)) + ' ›</span>' : '') + '</div></article></div>';
   R.innerHTML = h; R.classList.add('on'); document.body.classList.add('rd');
   R.querySelector('.rscroll').scrollTop = keep; readerNode = n;
   if (noteAt !== null) { const t = $('ned'); if (t) t.focus(); }
@@ -40,6 +40,7 @@ function renderBlock(b){
   }
   return o;
 }
+function hintHTML(n){ const m = chMeta(n); return m && m.hinweis ? '<div class="empty hint">' + blocks(m.hinweis).map(renderBlock).join('') + '</div>' : ''; }
 function noteHTML(nt){
   if (noteEdit === nt.id) return '<div class="note" data-nid="' + nt.id + '" style="background:#fffbe0"><textarea id="nedit" style="min-height:56px">' + esc(nt.t) + '</textarea><div class="acts"><button class="ok" data-act="savenoteedit">Änderung speichern</button><button data-act="cancelnoteedit">Abbrechen</button></div></div>';
   return '<div class="note" data-nid="' + nt.id + '"><div>' + esc(nt.t).replace(/\n/g, '<br>') + '</div><div class="acts"><button class="ok" data-act="adopt">↳ In den Text übernehmen</button><button data-act="editnote">✎ Bearbeiten</button><button data-act="delnote">Löschen</button></div></div>';
@@ -61,7 +62,7 @@ function renderPanel(){
     h += '<div class="row"><button class="btn pri" data-act="edit">✎ Bearbeiten</button><button class="btn" data-act="addchild">＋ Unterpunkt</button>' + (n !== root ? '<button class="btn dng" data-act="del">Löschen</button>' : '') + '</div>';
     const bl = readerOpen ? [] : blocks(n.x);
     if (readerOpen) h += '<div class="empty">Der Text ist gerade aufgeschlagen.</div>';
-    else if (!bl.length) h += '<div class="empty">Noch kein Inhalt. Tippe auf „Bearbeiten“, um die erste Info einzutragen.</div>';
+    else if (!bl.length) h += hintHTML(n) || '<div class="empty">Noch kein Inhalt. Tippe auf „Bearbeiten“, um die erste Info einzutragen.</div>';
     else h += '<div class="row"><button class="btn" data-act="ropen">📖 Ganz aufschlagen</button></div>';
     bl.forEach((b, i) => {
       h += '<div class="blk' + (i === 0 && !/^(- |##|\*\*)/.test(b) ? ' dc' : '') + '">' + renderBlock(b) + '<button class="addn" title="Randnotiz an dieser Stelle" data-act="addnote" data-a="' + i + '">＋</button></div>';
@@ -73,10 +74,10 @@ function renderPanel(){
     else if (gen.length || noteAt === -1) { h += '<h5>Notizen</h5>'; gen.forEach(t => h += noteHTML(t)); if (noteAt === -1) h += noteEditor(-1); else h += '<div class="row"><button class="btn sm" data-act="addnote" data-a="-1">＋ Allgemeine Notiz</button></div>'; }
     else h += '<div class="row"><button class="btn sm" data-act="addnote" data-a="-1">＋ Allgemeine Notiz</button></div>';
     if (n.c.length) {
-      h += '<h5>Unterpunkte (' + n.c.length + ')</h5><div class="chips">' + n.c.map(c => '<span class="chip" data-go="' + c.id + '">' + (hasContent(c) ? '<i></i>' : '') + esc(c.num + ' ' + c.t) + '</span>').join('') + '</div>';
+      h += '<h5>Unterpunkte (' + n.c.length + ')</h5><div class="chips">' + n.c.map(c => '<span class="chip" data-go="' + c.id + '">' + (hasContent(c) ? '<i></i>' : '') + esc(label(c)) + '</span>').join('') + '</div>';
     }
     if (n.parent && n.parent.c.length > 1) {
-      h += '<h5>Auf gleicher Ebene</h5><div class="chips">' + n.parent.c.filter(c => c !== n).map(c => '<span class="chip" data-go="' + c.id + '">' + (hasContent(c) ? '<i></i>' : '') + esc(c.num + ' ' + c.t) + '</span>').join('') + '</div>';
+      h += '<h5>Auf gleicher Ebene</h5><div class="chips">' + n.parent.c.filter(c => c !== n).map(c => '<span class="chip" data-go="' + c.id + '">' + (hasContent(c) ? '<i></i>' : '') + esc(label(c)) + '</span>').join('') + '</div>';
     }
   }
   pb.innerHTML = h;
@@ -90,7 +91,7 @@ function renderCrumbs(){
   pathOf(focus).forEach((n, i, a) => {
     if (i) c.appendChild(document.createTextNode('›'));
     const e = document.createElement(n === focus ? 'b' : 'a');
-    e.textContent = n === root ? 'Pflege' : n.num + ' ' + n.t;
+    e.textContent = n === root ? 'Pflege' : label(n);
     if (n !== focus) e.onclick = () => setFocus(n);
     c.appendChild(e);
   });
@@ -182,14 +183,14 @@ q.addEventListener('input', () => {
   const out = [];
   index.forEach(n => {
     if (n === root) return;
-    const tt = (n.num + ' ' + n.t).toLowerCase(), tx = ((n.x || '') + ' ' + n.nt.map(t => t.t).join(' ')).toLowerCase();
+    const tt = (label(n)).toLowerCase(), tx = ((n.x || '') + ' ' + n.nt.map(t => t.t).join(' ')).toLowerCase();
     const sc = tt.includes(s) ? 2 : tx.includes(s) ? 1 : 0;
     if (sc) out.push({n, sc, tx});
   });
   out.sort((a, b) => b.sc - a.sc);
   res.innerHTML = out.slice(0, 40).map(o => {
     let sn = ''; if (o.sc === 1) { const i = o.tx.indexOf(s); sn = '…' + esc(o.tx.slice(Math.max(0, i - 30), i + 50)) + '…'; }
-    return '<div data-r="' + o.n.id + '"><b>' + esc(o.n.num + ' ' + o.n.t) + '</b><small>' + esc(pathOf(o.n).slice(1, -1).map(p => p.t).join(' › ')) + (sn ? ' · ' + sn : '') + '</small></div>';
+    return '<div data-r="' + o.n.id + '"><b>' + esc(label(o.n)) + '</b><small>' + esc(pathOf(o.n).slice(1, -1).map(p => p.t).join(' › ')) + (sn ? ' · ' + sn : '') + '</small></div>';
   }).join('') || '<div>Keine Treffer</div>';
   res.style.display = 'block';
 });
@@ -303,7 +304,7 @@ async function pullNow(){
     else setSync('ok');
   } catch (e) { applying = false; syncFail(e); }
 }
-window.onLocalSaved = () => { if (syncRef && !applying) { if (focus && focus.depth) lastEdit = focus.num + ' ' + focus.t; clearTimeout(pushT); pushT = setTimeout(pushNow, 4000); } };
+window.onLocalSaved = () => { if (syncRef && !applying) { if (focus && focus.depth) lastEdit = label(focus); clearTimeout(pushT); pushT = setTimeout(pushNow, 4000); } };
 
 /* Anbieter 2: GitHub direkt (wie Toollib). Wissen = wissen.json, dein Stand = lexikon-stand.json im privaten Repo. */
 const GHK = STORE_KEY + '-gh';

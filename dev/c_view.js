@@ -63,7 +63,7 @@ function drawShelves(){
     se('rect', {x: a, y: S.y, width: b - a, height: 3, rx: 1.5, fill: '#b8975a'}, g);
     if (S.label) {
       const t = se('text', {x: S.x0 + 6, y: S.y + PL - 4.5, 'font-size': 10.5, 'font-style': 'italic', fill: '#f6e3b0', 'font-family': FONT}, g);
-      let s = (S.label.num ? S.label.num + ' ' : '') + S.label.t;
+      let s = label(S.label);
       const maxw = (S.x1 - S.x0) - 12;
       while (s.length > 4 && textW(s, 10.5, false) > maxw) s = s.slice(0, -2);
       t.textContent = s;
@@ -83,7 +83,7 @@ function createEl(n){
   const col = n.col;
   const edge = se('path', {fill: 'none', display: 'none'}, gEdge);
   const g = se('g', {class: 'nd', 'data-id': n.id}, gNode);
-  const ttl = se('title', {}, g); ttl.textContent = n.num ? n.num + ' ' + n.t : n.t;
+  const ttl = se('title', {}, g); ttl.textContent = label(n);
   const hit = se('circle', {r: 12, fill: 'transparent'}, g);
   const tb = tinyBook(g, n); tb.r.setAttribute('fill', col);
   const pg = se('g', {}, g);
@@ -94,15 +94,16 @@ function createEl(n){
     o.txt = se('text', {'text-anchor': 'middle', 'dominant-baseline': 'central', fill: '#f6e3b0', 'font-weight': 700, 'font-size': 21, 'letter-spacing': '.04em'}, pg);
     o.txt.textContent = 'Pflege';
   } else if (n.depth === 1) {
-    const bk = se('g', {class: 'bk'}, pg);
+    const pr = isTop(n) ? se('g', {transform: 'rotate(' + (90 - LEAN) + ')'}, pg) : pg; /* angelehnt: Schrift von oben nach unten */
+    const bk = se('g', {class: 'bk'}, pr);
     o.pages = se('rect', {fill: '#f1e4c0', stroke: '#a98a55', 'stroke-width': .8, rx: 2}, bk);
     o.rect = se('rect', {class: 'pill', rx: 3}, bk);
     o.spine = se('rect', {rx: 3}, bk);
     o.sl = se('path', {fill: 'none', 'stroke-width': 1}, bk);
     o.inner = se('rect', {fill: 'none', stroke: 'rgba(232,201,122,.8)', 'stroke-width': .9, rx: 2}, bk);
-    o.txt = se('text', {'text-anchor': 'middle'}, pg);
-    o.bd = se('path', {d: 'M-4.5,0 L4.5,0 L4.5,14 L0,10.4 L-4.5,14 Z', fill: '#b8312f', stroke: '#fbf0d6', 'stroke-width': 1}, pg);
-    o.bn = se('g', {}, pg);
+    o.txt = se('text', {'text-anchor': 'middle'}, pr);
+    o.bd = se('path', {d: 'M-4.5,0 L4.5,0 L4.5,14 L0,10.4 L-4.5,14 Z', fill: '#b8312f', stroke: '#fbf0d6', 'stroke-width': 1}, pr);
+    o.bn = se('g', {}, pr);
     se('circle', {r: 7.5, fill: '#e8c14a', stroke: '#fbf0d6', 'stroke-width': 1.4}, o.bn);
     o.bnt = se('text', {'text-anchor': 'middle', 'dominant-baseline': 'central', 'font-size': 8.5, 'font-weight': 700, fill: '#5a4500'}, o.bn);
     layoutPill(o);
@@ -136,7 +137,7 @@ function layoutPill(o){
     o.txt.setAttribute('font-size', L.fs); o.txt.setAttribute('font-family', FONT);
     o.bd.setAttribute('transform', 'translate(' + (x0 + L.w - 13) + ',' + (y0 + 1) + ')');
     o.bn.setAttribute('transform', 'translate(' + (x0 + L.w / 2 + 2.5) + ',' + (y0 + L.h - 19) + ')');
-    o.ttl.textContent = n.num + ' ' + n.t;
+    o.ttl.textContent = label(n);
     return;
   }
   const L = n.lw, x0 = -L.w / 2, y0 = -L.h / 2;
@@ -151,7 +152,7 @@ function layoutPill(o){
   o.txt.setAttribute('font-size', fs); o.txt.setAttribute('font-weight', 700);
   o.bd.setAttribute('transform', 'translate(' + (L.w / 2 - 16) + ',' + (y0 - 6) + ')');
   o.bn.setAttribute('transform', 'translate(' + (x0 + 3) + ',' + (y0 + 2) + ')');
-  o.ttl.textContent = n.num + ' ' + n.t;
+  o.ttl.textContent = label(n);
 }
 function styleEl(o){
   const n = o.n;
@@ -231,7 +232,10 @@ function fit(jump){
   const add = (x, y, w, h) => { x0 = Math.min(x0, x - w / 2); x1 = Math.max(x1, x + w / 2); y0 = Math.min(y0, y - h / 2); y1 = Math.max(y1, y + h / 2); };
   const r = viewRect(), wide = r.aw > 700;
   if (open === root || !BB) {
-    root.c.forEach(c => add(c.px, c.py, c.lw.w, c.lw.h));
+    root.c.forEach(c => {
+      if (isTop(c)) { const s = Math.sin(LEAN * D2R), co = Math.cos(LEAN * D2R); add(c.px, c.py, c.lw.w * s + c.lw.h * co, c.lw.w * co + c.lw.h * s); }
+      else add(c.px, c.py, c.lw.w, c.lw.h);
+    });
     add(0, -20, 100, 100);
   } else {
     x0 = BB.x0; x1 = BB.x1; y0 = BB.y0; y1 = BB.y1;
@@ -252,7 +256,7 @@ function fit(jump){
 /* ----- Statisch: Bücherregal ----- */
 function drawStatic(){
   gStatic.textContent = '';
-  const k = root.c.length, nl = Math.ceil(k / 2);
+  const k = root.c.filter(c => !isTop(c)).length, nl = Math.ceil(k / 2);
   const top = shelfY(0) - SHELF_DY + 6, bot = shelfY(Math.max(nl - 1, 0)) + 18, hw = CAB_HW;
   /* Rückwand */
   se('rect', {x: -hw, y: top, width: 2 * hw, height: bot - top, fill: '#5b3d22', opacity: .55}, gStatic);
@@ -275,7 +279,7 @@ function drawStatic(){
   }
   /* Kleine Bücher neben den Kapiteln = Unterpunkte */
   root.c.forEach(ch => {
-    const m = ch.c.length; if (!m || !ch.lw) return;
+    const m = ch.c.length; if (!m || !ch.lw || isTop(ch)) return;
     const s = ch.side, avail = CAB_HW - 10 - (Math.abs(ch.px) + ch.lw.w / 2) - 8;
     const step = Math.max(3.4, Math.min(6.4, avail / m)), cnt = Math.min(m, Math.max(1, Math.floor(avail / 3.4)));
     const yb = ch.py + ch.lw.h / 2 + 7;
