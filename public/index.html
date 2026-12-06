@@ -207,10 +207,25 @@ function reindex(){
   rec(root, null, 0, 0, '');
 }
 /* Neue Seed-Texte in gespeicherte Stände übernehmen, ohne eigene Änderungen zu überschreiben */
+/* Reparatur: eine ältere App-Version hat Schul-Einträge mit Positions-IDs und Titel „[object Object]“ angelegt.
+   Leere solche Einträge werden entfernt (danach kommen die richtigen per ID). Einträge mit Notizen/Text bleiben. */
+function repairTop(r){
+  const used = n => !!((n.x || '').trim() || (n.nt && n.nt.length) || (n.c || []).some(used));
+  const bad = n => /^s\d+\./.test(n.id) || n.t === '[object Object]';
+  let fixed = false;
+  SEED.forEach((ch, i) => {
+    if (ch.lage !== 'oben') return;
+    const top = r.c.find(c => c.id === 's' + (i + 1)); if (!top) return;
+    const clean = p => { const k = p.c.length; p.c = p.c.filter(c => !(bad(c) && !used(c))); if (p.c.length !== k) fixed = true; p.c.forEach(c => { if (c.t === '[object Object]') c.t = 'Eintrag (bitte prüfen)'; clean(c); }); };
+    clean(top);
+  });
+  if (fixed) setTimeout(() => { try { save(); } catch (e) {} }, 0); /* reparierten Stand speichern und synchronisieren */
+}
 function mergeStructure(r){
   /* fehlende Einträge aus dem Wissen ergänzen (nur wenn sich die Struktur geändert hat) */
   if (!SEED.length) return;
-  const sh = String(hash(JSON.stringify(SEED)));
+  repairTop(r);
+  const sh = String(hash(JSON.stringify(SEED))) + '-v2';
   if (localStorage.getItem(STORE_KEY + '-sh') === sh) return;
   const add = (u, s) => s.c.forEach((sc, i) => {
     const m = u.c.find(x => x.id === sc.id);
