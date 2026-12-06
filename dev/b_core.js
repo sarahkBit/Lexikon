@@ -13,16 +13,19 @@ function isTop(n){ const m = chMeta(n); return !!(m && m.lage === 'oben'); }
 function label(n){ return (n.num ? n.num + ' ' : '') + n.t; }
 function newId(){ return 'u' + Date.now().toString(36) + (uid++).toString(36); }
 function fromSeed(seed){
-  const mk = (t, c, path) => ({id: 's' + path, t, x: (SEED_TEXT[path] || ''), nt: [], c: c || []});
+  const mk = (t, c, path, id) => ({id: id || ('s' + path), t, x: (SEED_TEXT[path] || ''), nt: [], c: c || []});
   const STUB = '## Noch kein Wissen geladen\nDieses Lexikon holt seine Inhalte von deinem Server.\n\n- Tippe oben auf **⋯** und wähle **⚙ Einstellungen (Sync)**.\n- Trage dort Repo und **GitHub-Token** ein und tippe **Verbindung testen**.\n- Danach erscheinen die Bücher im Regal.\n- Schon eingerichtet? Unter **⋯** steht in der Statuszeile, was noch fehlt.';
   const r = {id: 'root', t: 'Pflege', x: SEED_TEXT['root'] || (seed.length ? '' : STUB), nt: [], c: []};
+  /* Einträge: Text oder {t, id?, items?} – beliebig tief; eigene id (z. B. Schule) bleibt fest, auch wenn später etwas dazwischen kommt */
+  const sub = (it, path) => {
+    if (typeof it === 'string') return mk(it, [], path);
+    const n = mk(it.t, [], path, it.id);
+    (it.items || []).forEach((x, k) => n.c.push(sub(x, path + '.' + (k + 1))));
+    return n;
+  };
   seed.forEach((ch, i) => {
     const n1 = mk(ch.title, [], String(i + 1));
-    ch.sections.forEach((s, j) => {
-      const n2 = mk(s.t, [], (i + 1) + '.' + (j + 1));
-      s.items.forEach((it, k) => n2.c.push(mk(it, [], (i + 1) + '.' + (j + 1) + '.' + (k + 1))));
-      n1.c.push(n2);
-    });
+    (ch.sections || []).forEach((s, j) => n1.c.push(sub(s, (i + 1) + '.' + (j + 1))));
     r.c.push(n1);
   });
   return r;
@@ -32,7 +35,7 @@ function reindex(){
   index = new Map();
   const rec = (n, p, d, i, num) => {
     n.parent = p; n.depth = d; n.idx = i; n.num = num; index.set(n.id, n);
-    const cm = chMeta(n); if (cm && cm.lage === 'oben') n.num = '';
+    const cm = chMeta(n); n.top = d === 1 ? !!(cm && cm.lage === 'oben') : !!(p && p.top); if (n.top) n.num = ''; /* Schule & alles darunter: ohne Nummer, Titel trägt sie */
     n.col = d === 0 ? '#5a3a22' : d === 1 ? ((cm && cm.farbe) || COL[(i) % COL.length]) : p.col;
     n.c.forEach((c, j) => rec(c, n, d + 1, j, d === 0 ? String(j + 1) : (n.num ? n.num + '.' : '') + (j + 1)));
   };

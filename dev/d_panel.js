@@ -40,7 +40,7 @@ function renderBlock(b){
   }
   return o;
 }
-function hintHTML(n){ const m = chMeta(n); return m && m.hinweis ? '<div class="empty hint">' + blocks(m.hinweis).map(renderBlock).join('') + '</div>' : ''; }
+function hintHTML(n){ let a = n; while (a && a.depth > 1 && a.top) a = a.parent; const m = chMeta(a); return m && m.hinweis ? '<div class="empty hint">' + blocks(m.hinweis).map(renderBlock).join('') + '</div>' : ''; }
 function noteHTML(nt){
   if (noteEdit === nt.id) return '<div class="note" data-nid="' + nt.id + '" style="background:#fffbe0"><textarea id="nedit" style="min-height:56px">' + esc(nt.t) + '</textarea><div class="acts"><button class="ok" data-act="savenoteedit">Änderung speichern</button><button data-act="cancelnoteedit">Abbrechen</button></div></div>';
   return '<div class="note" data-nid="' + nt.id + '"><div>' + esc(nt.t).replace(/\n/g, '<br>') + '</div><div class="acts"><button class="ok" data-act="adopt">↳ In den Text übernehmen</button><button data-act="editnote">✎ Bearbeiten</button><button data-act="delnote">Löschen</button></div></div>';

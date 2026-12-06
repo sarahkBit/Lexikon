@@ -44,6 +44,10 @@ async function route(r){ const q=r.request(), u=new URL(q.url()), h=q.headers();
  await A.goto('http://localhost:8803/#'+sc.id); await A.waitForTimeout(1500); console.log('8c Hinweis:', await A.locator('#pbody .hint').count());
  await A.click('#pbody [data-act=addnote][data-a="-1"]'); await A.fill('#ned','Mitschrift LF1'); await A.click('[data-act=savenote]'); await A.waitForTimeout(6000);
  await B.reload(); await B.waitForTimeout(3000); console.log('8d iPhone sieht Schul-Notiz:', await B.evaluate(id=>__lex.index.get(id)&&__lex.index.get(id).nt.map(n=>n.t).join(','),sc.id), JSON.stringify(commits.slice(-1)));
+ // Lernfelder kommen unter „Schule“ dazu, Schul-Notiz bleibt
+ const W4=JSON.parse(files['wissen.json']); W4.kapitel[W4.kapitel.length-1].sections=[{id:'sch-lf1',t:'LF 1 · Start',items:[{id:'sch-ls1.1',t:'LS 1.1 · Beruf'}]},{id:'sch-lf2',t:'LF 2 · Bewegung',items:[{id:'sch-lf2a',t:'LF 2A · Mobil',items:[{id:'sch-ls2a1',t:'LS 2A1 · Mobilisieren'}]}]}]; files['wissen.json']=JSON.stringify(W4);
+ await A.reload(); await A.waitForTimeout(3000);
+ console.log('8g Lernfelder:', await A.evaluate(id=>{const s=__lex.index.get(id); return s.c.map(c=>c.id+'('+c.num+')').join(',')+' | tief: '+(__lex.index.get('sch-ls2a1')?__lex.index.get('sch-ls2a1').parent.id:'fehlt')+' | Notiz: '+s.nt.map(n=>n.t).join(',')}, sc.id));
  // Sync-Knopf: ohne Neuladen holen
  await A.goto('http://localhost:8803/'); await A.waitForTimeout(2500);
  const W3=JSON.parse(files['wissen.json']); W3.texte['1.1.2']='KNOPF-UPDATE'; files['wissen.json']=JSON.stringify(W3);
